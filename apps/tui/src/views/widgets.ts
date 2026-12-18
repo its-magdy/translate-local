@@ -18,8 +18,9 @@ const LANG_OPTIONS_NO_AUTO = LANG_OPTIONS_WITH_AUTO.slice(1);
 // Destroy (not just remove) a child by id; a missing id is a no-op.
 // remove() only detaches: the renderable stays in OpenTUI's global registry
 // with its native text buffers and yoga node until destroy(), which also
-// detaches it from the parent.
-export function destroyById(parent: Renderable, id: string): void {
+// detaches it from the parent. Takes any parent with getRenderable(), since
+// ScrollBox.content is not a Renderable.
+export function destroyById(parent: Pick<Renderable, "getRenderable">, id: string): void {
   parent.getRenderable(id)?.destroyRecursively();
 }
 
