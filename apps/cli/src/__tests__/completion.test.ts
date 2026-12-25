@@ -219,14 +219,10 @@ Set-StrictMode -Version Latest
 Import-Module "$PSHOME/Modules/Microsoft.PowerShell.Management", "$PSHOME/Modules/Microsoft.PowerShell.Utility"
 $env:PSModulePath = "$PWD"
 $env:PATH = "$PWD" + [System.IO.Path]::PathSeparator + $env:PATH
-'# start ' + ((Get-Date) - (Get-Process -Id $PID).StartTime).TotalMilliseconds
-$clock = [System.Diagnostics.Stopwatch]::StartNew()
 Get-Content completion.txt | Out-String | Invoke-Expression
-'# script loaded ' + $clock.ElapsedMilliseconds
 foreach ($line in Get-Content lines.txt) {
     $cursor = $line.IndexOf('|')
     $result = TabExpansion2 -inputScript $line.Remove($cursor, 1) -cursorColumn $cursor
-    '# ' + $clock.ElapsedMilliseconds + ' ' + $line
     '> ' + (@($result.CompletionMatches | ForEach-Object { $_.CompletionText }) -join '|')
 }
 `,
@@ -242,7 +238,6 @@ foreach ($line in Get-Content lines.txt) {
             stdio: ["ignore", "pipe", "pipe"],
             timeout: 55_000,
           });
-          console.log(`TIMING ${shell}\n` + r.stdout.split(/\r?\n/).filter((l) => l.startsWith("#")).join("\n"));
           if (r.status !== 0) throw new Error(`${shell} failed (${r.error?.message ?? r.status}):\n${r.stdout}${r.stderr}`);
           expect(r.stderr).toBe("");
           const results = r.stdout.split(/\r?\n/).filter((l) => l.startsWith("> ")).map((l) => l.slice(2));
@@ -257,6 +252,7 @@ foreach ($line in Get-Content lines.txt) {
         } finally {
           rmSync(tmp, { recursive: true, force: true });
         }
+        // Windows PowerShell can take over 10 s to start on a busy CI runner.
       }, 60_000);
     });
   });
