@@ -164,8 +164,13 @@ export function makeGlossaryView(state: AppState, parent: BoxRenderable): View {
   // List keys. They work from the text inputs, where the focus starts, but
   // a focused language picker keeps its keys. This runs before the focused
   // renderable handles the key, so it sees the inputs as they were.
+  // A held Ctrl+D arrives as ordinary key presses, so once it has edited the
+  // form it deletes no entry until another key is pressed.
+  let ctrlDEdits = false;
   renderer.keyInput.on("keypress", (key) => {
     if (!container.visible) return;
+    if (!(key.name === "d" && key.ctrl)) ctrlDEdits = false;
+    else if (srcInput.value || tgtInput.value) ctrlDEdits = true;
     if (fromPicker.renderable.focused || toPicker.renderable.focused) return;
     if (key.name === "up") {
       if (selectedIdx > 0) updateSelection(selectedIdx - 1);
@@ -177,7 +182,7 @@ export function makeGlossaryView(state: AppState, parent: BoxRenderable): View {
     }
     if (key.name === "d" && key.ctrl) {
       // With text in the form, Ctrl+D is the input's delete key.
-      if (!srcInput.value && !tgtInput.value && entries[selectedIdx]) {
+      if (!ctrlDEdits && entries[selectedIdx]) {
         glossaryStore.remove(entries[selectedIdx].id);
         refreshList();
       }

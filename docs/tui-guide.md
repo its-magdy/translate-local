@@ -68,7 +68,7 @@ View, add, and delete glossary entries.
 
 Highlight an entry with **Up/Down**, then press **Ctrl+D** to delete it. There is no confirmation.
 
-Both form inputs must be empty; while either holds text, **Ctrl+D** only edits the input. While a language selector is focused, **Up/Down** change the language and **Ctrl+D** does nothing, so click an input to get back to the list.
+Both form inputs must be empty; while either holds text, **Ctrl+D** only edits the input. If you emptied the input with **Ctrl+D**, press another key, such as **Up/Down**, before **Ctrl+D** deletes an entry. While a language selector is focused, **Up/Down** change the language and **Ctrl+D** does nothing, so click an input to get back to the list.
 
 ---
 

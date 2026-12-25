@@ -142,8 +142,10 @@ describe("glossary list keys", () => {
     expect(app.terms()).toHaveLength(3);
     await app.click(filled);
     app.keys.pressKey("HOME");
-    app.keys.pressKey("d", { ctrl: true });
+    // Holding the key empties the field, then keeps repeating.
+    for (let i = 0; i < 5; i++) app.keys.pressKey("d", { ctrl: true });
     expect(app.terms()).toHaveLength(3);
+    app.keys.pressArrow("down");
     app.keys.pressKey("d", { ctrl: true });
     expect(app.terms()).toHaveLength(2);
   });
