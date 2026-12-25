@@ -177,18 +177,19 @@ export function keptTermForm(inner: string, term: string, forms: readonly string
  *   term `kept` maps to exactly its inner text (the pipeline's tag check, see
  *   tagCheckCandidates) keeps that text as written. Tags without
  *   a translation attribute keep their inner content.
- * - Unclosed tags (model didn't emit </term>): extract the translation attribute value, unless
+ * - Tags left open before a later, complete one (see termTags): only the opening tag goes.
+ * - Unclosed tags (no </term> after them): extract the translation attribute value, unless
  *   the text after the tag has more words than that value (see runsPastTerm): then the tag ran
  *   past the term, so only the opening tag goes and the text stays.
- * - Any remaining bare <term ...> opening tags: remove.
+ * - Any remaining bare <term ...> or </term>: remove.
  */
 export function stripGlossaryTags(text: string, forms?: ReadonlyMap<string, readonly string[]>, kept?: ReadonlyMap<string, string>): string {
   // Complete tags: <term translation="X">content</term> → X (or the model's form of X)
-  let result = removeTermTags(text, true, forms, kept);
+  let result = replaceTermTags(text, forms, kept);
   // Unclosed tags: <term translation="X">... → X (use translation attribute), or the text when it runs past X
   result = result.replace(UNCLOSED_TAG_RE, (_m, attr: string, rest: string) => (runsPastTerm(attr, rest) ? rest : unescapeAttr(attr)));
-  // Any remaining bare opening tags
-  result = removeTermTags(result, false);
+  // Any remaining bare tags
+  result = removeLeftoverTags(result);
   return result;
 }
 
@@ -202,6 +203,28 @@ const UNCLOSED_TAG_RE = /<term\s+translation="([^"]*)"(?:\s+[a-z]+="[^"]*")*>([^
  */
 function runsPastTerm(attr: string, rest: string): boolean {
   return wordCount(rest.trim()) > wordCount(unescapeAttr(attr).trim());
+}
+
+/**
+ * The term tags of `text` up to its last </term>, in order. A tag runs from `open`
+ * to `end`, its text starts at `inner`. It is `closed` when its </term> comes before
+ * the next "<term". Otherwise the model left it open, and it ends where the next tag
+ * starts: pairing it with that tag's </term> would drop the text between them
+ * (fr `<term translation="antémémoire">Taille du cache : <term translation="__TLPH_0__">__TLPH_0__</term>`).
+ * Linear: each </term> is looked up once, not again from every tag left open before it.
+ */
+function* termTags(text: string): Generator<{ open: number; inner: number; end: number; closed: boolean }> {
+  let close = -1;
+  for (let open = text.indexOf("<term"); open !== -1; ) {
+    const inner = text.indexOf(">", open) + 1;
+    if (inner === 0) return;
+    if (close < inner) close = text.indexOf("</term>", inner);
+    if (close === -1) return;
+    const next = text.indexOf("<term", inner);
+    const closed = next === -1 || close < next;
+    yield { open, inner, end: closed ? close + "</term>".length : next, closed };
+    open = next;
+  }
 }
 
 /**
@@ -226,45 +249,49 @@ function sentenceStartTracker(): { feed(segment: string): void; atStart(): boole
 }
 
 /**
- * Same result as replacing /<term[^>]*>(.*?)<\/term>/gs with keptTermForm("$1", attribute)
- * or else ("$1" when `kept` maps the attribute to exactly "$1") the opening tag's
- * translation attribute, capitalized at a sentence start as
- * stripGlossaryTags describes (else "$1") (withClose) or /<term[^>]*>/g
- * with "" (!withClose), in linear time. Those regexes rescan
- * to the end of the text from every unclosed "<term", which is quadratic.
+ * Replaces every tag that termTags finds. A closed one becomes keptTermForm(inner, attribute),
+ * or else its inner text when `kept` maps the attribute to exactly that, or else the
+ * attribute, capitalized at a sentence start as stripGlossaryTags describes (the inner text
+ * when it has no attribute). One left open keeps its text, however short: a single word can
+ * be a whole label (de `Cachegröße:`), and with the next tag's placeholder kept nothing would
+ * catch the loss. The term is then missing, and the pipeline's glossary retries run.
  */
-function removeTermTags(text: string, withClose: boolean, forms?: ReadonlyMap<string, readonly string[]>, kept?: ReadonlyMap<string, string>): string {
+function replaceTermTags(text: string, forms?: ReadonlyMap<string, readonly string[]>, kept?: ReadonlyMap<string, string>): string {
   let result = "";
   let cursor = 0;
   const sentence = sentenceStartTracker();
 
-  for (;;) {
-    const open = text.indexOf("<term", cursor);
-    if (open === -1) break;
-    const openEnd = text.indexOf(">", open);
-    if (openEnd === -1) break;
-    let next = openEnd + 1;
-    let inner = "";
-    sentence.feed(text.slice(cursor, open));
-    if (withClose) {
-      const close = text.indexOf("</term>", next);
-      if (close === -1) break;
-      inner = text.slice(next, close);
-      const attr = /\btranslation="([^"]*)"/.exec(text.slice(open, openEnd));
-      if (attr) {
-        const term = unescapeAttr(attr[1]);
-        const capitalize = sentence.atStart() && /^\P{L}*\p{Lu}/u.test(inner);
-        inner = keptTermForm(inner, term, forms?.get(term), sentence.atStart()) ?? (kept?.get(term) === inner ? inner : capitalize ? capitalizeTerm(term) : term);
-      }
-      next = close + "</term>".length;
+  for (const tag of termTags(text)) {
+    const before = text.slice(cursor, tag.open);
+    sentence.feed(before);
+    let written = text.slice(tag.inner, tag.closed ? tag.end - "</term>".length : tag.end);
+    const term = tag.closed ? termAttr(text.slice(tag.open, tag.inner - 1)) : undefined;
+    if (term !== undefined) {
+      const capitalize = sentence.atStart() && /^\P{L}*\p{Lu}/u.test(written);
+      written = keptTermForm(written, term, forms?.get(term), sentence.atStart()) ?? (kept?.get(term) === written ? written : capitalize ? capitalizeTerm(term) : term);
     }
-    result += text.slice(cursor, open) + inner;
-    sentence.feed(inner);
-    cursor = next;
+    result += before + written;
+    sentence.feed(written);
+    cursor = tag.end;
   }
 
-  result += text.slice(cursor);
-  return result;
+  return result + text.slice(cursor);
+}
+
+/**
+ * Same result as replacing /<term[^>]*>/g (quadratic on many "<term" without a ">"), then
+ * "</term>", with "". A tag around another tag leaves its </term> behind.
+ */
+function removeLeftoverTags(text: string): string {
+  let result = "";
+  let cursor = 0;
+  for (;;) {
+    const open = text.indexOf("<term", cursor);
+    const openEnd = open === -1 ? -1 : text.indexOf(">", open);
+    if (openEnd === -1) return (result + text.slice(cursor)).replaceAll("</term>", "");
+    result += text.slice(cursor, open);
+    cursor = openEnd + 1;
+  }
 }
 
 /**
@@ -476,20 +503,14 @@ function replacedTags(raw: string, hits: readonly GlossaryHit[], forms?: Readonl
   const tags: [term: string, inner: string][] = [];
   let outside = "";
   let cursor = 0;
-  // Complete tags, paired as removeTermTags pairs them.
-  for (;;) {
-    const open = raw.indexOf("<term", cursor);
-    if (open === -1) break;
-    const openEnd = raw.indexOf(">", open);
-    if (openEnd === -1) break;
-    const close = raw.indexOf("</term>", openEnd + 1);
-    if (close === -1) break;
-    const term = termAttr(raw.slice(open, openEnd));
+  // Paired as the strip pairs them.
+  for (const { open, inner, end, closed } of termTags(raw)) {
+    const term = termAttr(raw.slice(open, inner - 1));
     count(term);
-    if (term !== undefined) tags.push([term, raw.slice(openEnd + 1, close)]);
-    // A NUL where the tag was, so the term can't match across it.
-    outside += raw.slice(cursor, open) + "\0";
-    cursor = close + "</term>".length;
+    if (closed && term !== undefined) tags.push([term, raw.slice(inner, end - "</term>".length)]);
+    // A NUL where the tag was, so the term can't match across it. The strip keeps an open tag's text.
+    outside += raw.slice(cursor, open) + "\0" + (closed ? "" : raw.slice(inner, end));
+    cursor = end;
   }
   const rest = raw.slice(cursor);
   for (let open = rest.indexOf("<term"); open !== -1; ) {
@@ -499,8 +520,8 @@ function replacedTags(raw: string, hits: readonly GlossaryHit[], forms?: Readonl
     open = rest.indexOf("<term", openEnd + 1);
   }
   // The strip replaces an unclosed tag and the text after it, unless that text runs past
-  // the term; leftover opening tags go too.
-  outside = removeTermTags((outside + rest).replace(UNCLOSED_TAG_RE, (_m, attr: string, text: string) => (runsPastTerm(attr, text) ? "\0" + text : "\0")), false);
+  // the term; leftover tags go too.
+  outside = removeLeftoverTags((outside + rest).replace(UNCLOSED_TAG_RE, (_m, attr: string, text: string) => (runsPastTerm(attr, text) ? "\0" + text : "\0")));
 
   const fold = (s: string) => stripCombiningMarks(s).toLowerCase();
   for (const [term, inner] of tags) {
