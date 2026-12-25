@@ -473,7 +473,7 @@ tl completion powershell | Out-String | Invoke-Expression
 
 # Persistent (per-user): create your profile if it doesn't exist yet
 if (!(Test-Path $PROFILE)) { New-Item -ItemType File -Path $PROFILE -Force }
-Add-Content $PROFILE 'tl completion powershell | Out-String | Invoke-Expression'
+Add-Content $PROFILE "`ntl completion powershell | Out-String | Invoke-Expression"
 ```
 
 Open a new shell, or run `. $PROFILE`, to activate. The profile line runs `tl`

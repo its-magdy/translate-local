@@ -222,10 +222,14 @@ foreach ($line in Get-Content lines.txt) {
 }
 `,
           );
+          // CI runs the tests from PowerShell 7, whose module path breaks 5.1.
+          const env = Object.fromEntries(
+            Object.entries(process.env).filter(([name]) => name.toLowerCase() !== "psmodulepath"),
+          );
           const r = spawnSync(shell, ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "run.ps1"], {
             cwd: tmp,
             encoding: "utf8",
-            env: { ...process.env, HOME: tmp, USERPROFILE: tmp },
+            env: { ...env, HOME: tmp, USERPROFILE: tmp },
           });
           expect(r.stderr).toBe("");
           const results = r.stdout.split(/\r?\n/).filter((l) => l.startsWith("> ")).map((l) => l.slice(2));
