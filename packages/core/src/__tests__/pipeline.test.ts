@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from "bun:test";
 import { runPipeline } from "../pipeline";
 import { GlossaryStore } from "../glossary";
+import { sentinelHits } from "../files/placeholders";
 import { MockAdapter } from "@translate-local/adapters/mock";
 import { rmSync } from "fs";
 import { join } from "path";
@@ -994,6 +995,20 @@ describe("runPipeline", () => {
       expect(requests[1].glossaryReminder).toBeDefined();
       expect(result.translated).toBe("Taille de l'antémémoire : 5 Mo");
       expect(result.glossaryCoverage).toBe(1);
+      expect(result.metadata.retries).toBe(1);
+    });
+
+    it("keeps the text and placeholder after an unclosed tag that meets the placeholder's tag", async () => {
+      const requests: any[] = [];
+      const sentinel = '<term translation="__TLPH_0__">__TLPH_0__</term>';
+      const unclosed = `<term translation="antémémoire">Taille de la mémoire cache : ${sentinel}`;
+      const result = await runPipeline("Cache size: __TLPH_0__", "en", "fr", driftAdapter([unclosed, `Taille de l'antémémoire : ${sentinel}`], requests), store, {
+        glossaryEntries: [cache],
+        extraGlossaryHits: sentinelHits("Cache size: __TLPH_0__", [0], "en", "fr"),
+      });
+      expect(requests).toHaveLength(2);
+      expect(requests[1].glossaryReminder).toBeDefined();
+      expect(result.translated).toBe("Taille de l'antémémoire : __TLPH_0__");
       expect(result.metadata.retries).toBe(1);
     });
 

@@ -250,6 +250,21 @@ describe("stripGlossaryTags", () => {
     expect(stripGlossaryTags('<term translation="__TLPH_0__">__TLPH_0__ éléments')).toBe("__TLPH_0__ éléments");
   });
 
+  test("treats a tag that meets another opening tag before its </term> as unclosed", () => {
+    const sentinel = '<term translation="__TLPH_0__">__TLPH_0__</term>';
+    expect(stripGlossaryTags(`<term translation="antémémoire">Taille de la mémoire cache : ${sentinel}`)).toBe("Taille de la mémoire cache : __TLPH_0__");
+    // No more words than the term: the term replaces them, and the space before the next tag stays.
+    expect(stripGlossaryTags(`Vider <term translation="antémémoire">cache ${sentinel}.`)).toBe("Vider antémémoire __TLPH_0__.");
+    // Only the text before the next tag counts, not that tag's own words.
+    expect(stripGlossaryTags(`<term translation="Pull Request">PR ${sentinel}`)).toBe("Pull Request __TLPH_0__");
+    // The second tag is read as usual.
+    expect(stripGlossaryTags('<term translation="نشر">يتم النشر تلقائيًا بعد كل <term translation="كوميت">تثبيت</term>.')).toBe("يتم النشر تلقائيًا بعد كل كوميت.");
+    expect(stripGlossaryTags('<term translation="a">x <term translation="b">y <term translation="c">z</term> d')).toBe("a b c d");
+    expect(stripGlossaryTags(`<term>un ${sentinel}`)).toBe("un __TLPH_0__");
+    // A tag with nothing before the next one wraps no word to replace.
+    expect(stripGlossaryTags('Le <term translation="hôte"><term translation="hôte">serveur</term>')).toBe("Le hôte");
+  });
+
   test("uses the translation attribute for a code-switched tag, closed or not", () => {
     expect(stripGlossaryTags('مسح <term translation="الكاش" source="cache">الكاش</term>.')).toBe("مسح الكاش.");
     expect(stripGlossaryTags('مسح <term translation="الكاش" source="cache">ذاكرة')).toBe("مسح الكاش");
@@ -263,12 +278,21 @@ describe("stripGlossaryTags", () => {
 
   test("matches the original regex implementation on random tag soup", () => {
     // The capitalization check looks at the output written so far, so build it match by match.
+    const replaceUnclosed = (text: string) =>
+      text.replace(/<term\s+translation="([^"]*)">([^<]*)/g, (_m, attr: string, rest: string) =>
+        rest.trim().split(/\s+/).length > attr.trim().split(/\s+/).length ? rest : attr + /\s*$/.exec(rest)![0]);
     const replaceTags = (text: string) => {
       let out = "";
       let last = 0;
-      for (const m of text.matchAll(/<(term[^>]*)>(.*?)<\/term>/gs)) {
+      // A tag up to its </term>, or up to the next "<term" when that comes first (and a </term> follows).
+      for (const m of text.matchAll(/<(term[^>]*)>(?:((?:(?!<term).)*?)<\/term>|((?:(?!<\/term>).)*?)(?=<term.*?<\/term>))/gs)) {
         out += text.slice(last, m.index);
-        const [, open, inner] = m;
+        const [whole, open, inner, unclosed] = m;
+        if (unclosed !== undefined) {
+          out += unclosed.trim() ? replaceUnclosed(whole) : unclosed;
+          last = m.index + whole.length;
+          continue;
+        }
         const attr = /\btranslation="([^"]*)"/.exec(open)?.[1];
         const atStart = /(?:^\s*|\n\s*|[.!?…]\s+)$/u.test(out);
         const capitalize = atStart && /^\P{L}*\p{Lu}/u.test(inner);
@@ -278,8 +302,7 @@ describe("stripGlossaryTags", () => {
       return out + text.slice(last);
     };
     const regexStrip = (text: string) =>
-      replaceTags(text)
-        .replace(/<term\s+translation="([^"]*)">([^<]*)/g, (_m, attr: string, rest: string) => (rest.trim().split(/\s+/).length > attr.trim().split(/\s+/).length ? rest : attr))
+      replaceUnclosed(replaceTags(text))
         .replace(/<term[^>]*>/g, "");
     const pieces = ['<term translation="t">', "<term", "<term ", ">", "</term>", "</term", '"', "a", "T", "S", ". ", " ", "\n", "<b>"];
     let seed = 42;
@@ -299,6 +322,9 @@ describe("stripGlossaryTags", () => {
     stripGlossaryTags("<term>".repeat(100_000));
     stripGlossaryTags("<term".repeat(100_000));
     stripGlossaryTags('<term translation=""'.repeat(100_000));
+    // One </term> at the end, which every opening tag would look for.
+    stripGlossaryTags("<term>".repeat(100_000) + "</term>");
+    stripGlossaryTags('<term translation="a">b '.repeat(100_000) + "</term>");
     expect(performance.now() - start).toBeLessThan(1000);
   });
 });
@@ -532,6 +558,13 @@ describe("tag check", () => {
     expect(tagCheckCandidates('<term translation="bereitstellen">Automatisch</term> <term translation="Zweig">bereitstellen', hits).size).toBe(0);
     // The strip keeps `nach bereitstellen`, so it is outside.
     expect(tagCheckCandidates('<term translation="bereitstellen">Automatisch</term> <term translation="Zweig">nach bereitstellen', hits).size).toBe(1);
+    // The same when the unclosed tag meets a later, complete one.
+    const next = ' <term translation="jeton">clé</term>';
+    expect(tagCheckCandidates(`<term translation="bereitstellen">Automatisch</term> <term translation="Zweig">bereitstellen${next}`, hits).size).toBe(0);
+    expect(tagCheckCandidates(`<term translation="bereitstellen">Automatisch</term> <term translation="Zweig">nach bereitstellen${next}`, hits).size).toBe(1);
+    // An unclosed tag counts as a tag for its term, and never as a tag around the later one's text.
+    expect(tagCheckCandidates(`<term translation="Zweig">bereitstellen <term translation="bereitstellen">Automatisch</term> nach bereitstellen`, hits)).toEqual(new Map([["bereitstellen", "Automatisch"]]));
+    expect(tagCheckCandidates(`<term translation="bereitstellen">x <term translation="bereitstellen">Automatisch</term> bereitstellen`, hits).size).toBe(0);
     // A leftover opening tag without a translation attribute is dropped, its text kept.
     expect(tagCheckCandidates('<term translation="bereitstellen">Automatisch</term> <term>bereitstellen', [deploy]).size).toBe(1);
   });
@@ -583,6 +616,7 @@ describe("tag check", () => {
     tagCheckCandidates(tags, [makeHit("a", "filler", 0), makeHit("b", "w7q", 0)]);
     tagCheckCandidates("<term".repeat(100_000), [deploy]);
     tagCheckCandidates('<term translation="bereitstellen">'.repeat(50_000), [deploy]);
+    tagCheckCandidates('<term translation="bereitstellen">a '.repeat(50_000) + "</term>", [deploy]);
     tagCheckCandidates('<term translation="bereitstellen">a</term>'.repeat(50_000) + " bereitstellen", [deploy]);
     checkKeepsWord("a ".repeat(100_000) + "bereitstellen", "bereitstellen", "a b");
     expect(performance.now() - start).toBeLessThan(1000);
