@@ -25,7 +25,7 @@ The TUI has two tabs; **Tab** cycles between them (it wraps, so pressing it twic
 2. Press **Ctrl+T** to translate
 3. The translation appears in the right pane
 
-Language selectors at the top control the source and target languages. Source defaults to auto-detect; target defaults to `defaults.targetLang` from your config (fallback: French).
+Language selectors at the top control the source and target languages. They start at `defaults.sourceLang` (auto-detect unless you change it) and `defaults.targetLang` (Arabic) from your config. Click one, then press **Up/Down** to change it, and click the source pane again before you press **Ctrl+T**.
 
 The status bar at the bottom shows translation progress, then the duration (plus glossary coverage when a glossary term matched) after each translation, or the error and its hint when one fails.
 
@@ -35,11 +35,11 @@ Translations use the same settings as the CLI: `TL_ADAPTER`, the glossary mode a
 
 ### Image translation
 
-The TUI can translate text in images in three ways:
+The TUI can translate text in images. Put the image's path in the source pane in one of three ways, then press **Ctrl+T**:
 
-**1. Drag and drop** — drag an image from Finder into the source pane. The path is auto-detected and translated.
+**1. Drag and drop** — drag an image from Finder into the source pane. The path is detected and inserted in single quotes.
 
-**2. Paste a path** — paste an image file path directly. It is auto-wrapped and translated.
+**2. Paste a path** — paste an image file path directly. It is put in single quotes too.
 
 **3. Embed in text** — include an image path inline using single quotes:
 
@@ -47,9 +47,9 @@ The TUI can translate text in images in three ways:
 Translate this: '/path/to/screenshot.png' — what does it say?
 ```
 
-The image text is extracted and translated alongside your surrounding text.
+Only the text in the image is translated. The words around the path aren't sent to the model; they are used only to look up [context](context-guide.md) snippets.
 
-Supported formats: `.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`, `.bmp`
+Supported formats: `.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`, `.bmp` (up to 10 MB)
 
 ---
 
@@ -61,7 +61,7 @@ View, add, and delete glossary entries.
 
 1. Type the source term in the left input
 2. Type the target translation in the right input
-3. Set source and target languages using the dropdowns
+3. Set the source and target languages: click a selector, then press **Up/Down**. The source selector has no auto-detect; with the default `defaults.sourceLang` (`auto`) it starts on Afrikaans, so set it before you save
 4. Press **Enter** in the target input to save
 
 ### Deleting an entry
@@ -76,7 +76,7 @@ Navigate the list with **Up/Down** arrows, then press **Ctrl+D** to delete the s
 |-----|--------|
 | **Ctrl+T** | Translate (cancels a running translation and starts a new one) |
 | **Tab** | Switch to the other tab |
-| **Up / Down** | Navigate glossary list |
+| **Up / Down** | Navigate glossary list, or change a clicked language selector |
 | **Ctrl+D** | Delete selected glossary entry |
 | **Ctrl+Q** / **Ctrl+C** | Quit |
 
@@ -90,4 +90,4 @@ Quitting restores the terminal immediately, cancels any running translation, the
 
 ## File mode
 
-File translation (`tl translate --file <path>`) is CLI-only. The TUI does not currently expose this feature. Use the CLI directly or pipe through the TUI's translate tab one string at a time.
+File translation (`tl translate --file <path>`) is CLI-only. The TUI does not currently expose this feature. Use the CLI directly, or translate one string at a time in the Translate tab.
