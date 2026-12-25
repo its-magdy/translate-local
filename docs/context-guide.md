@@ -26,7 +26,7 @@ tl context add ~/docs/legal-corpus
 tl context add ~/projects/myapp/docs
 ```
 
-The directory is indexed immediately on `add`. A relative path is resolved against the current directory and stored absolute, so `tl context index` reads the same folder from anywhere, and `./docs`, `docs` and the absolute path are one source. Sources added before 0.5.18 keep the path as it was typed: `tl context index` resolves it against the current directory, and adding the same folder again creates a second, absolute source. Remove the old one (`tl context remove`, from the directory it was added in) and add it again. File content is stored (first 500 characters per file) along with TF-IDF scores for each file's top terms (300, plus one per Chinese/Japanese/Korean bigram, up to 1,000).
+The directory is indexed immediately on `add`. A relative path is resolved against the current directory and stored absolute, so `tl context index` reads the same folder from anywhere, and `./docs`, `docs` and the absolute path are one source. So are a folder and a symlink to it: adding the second spelling replaces the first, and `tl context list` shows the one added last. Sources added before 0.5.18 keep the path as it was typed: `tl context index` resolves it against the current directory, and adding the same folder again creates a second, absolute source. Remove the old one (`tl context remove`, from the directory it was added in) and add it again. File content is stored (first 500 characters per file) along with TF-IDF scores for each file's top terms (300, plus one per Chinese/Japanese/Korean bigram, up to 1,000).
 
 Subfolders that can't be read (for example, permission denied) are skipped with a warning, and the rest is indexed. If the folder itself can't be read, nothing is added, and re-adding an existing path that fails keeps the previous index. `tl context index` skips unreadable subfolders the same way.
 
@@ -53,7 +53,7 @@ Run this after adding, removing, or editing files in a registered directory. The
 tl context remove ~/docs/legal-corpus
 ```
 
-Removes the source and all its indexed data from the database.
+Removes the source and all its indexed data from the database. Any spelling of the folder works (relative, absolute, or through a symlink), even after the folder is deleted. If a symlink itself was deleted, use the path shown by `tl context list`.
 
 ## How Snippets Feed Into Translation
 
