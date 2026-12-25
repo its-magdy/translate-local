@@ -176,3 +176,34 @@ describe("glossary add form", () => {
     expect(app.glossary.list()).toMatchObject([{ sourceTerm: "new", targetTerm: "neu", sourceLang: expected, targetLang: "ar" }]);
   });
 });
+
+describe("translate status line", () => {
+  /** Translate "Hi {name}" with an adapter that answers `answer`, and wait for the result. */
+  async function translate(answer: (source: string) => string, width?: number) {
+    const app = await startApp({ sourceLang: "en", width });
+    app.session.adapter.translate = async ({ source }) => ({ translated: answer(source), metadata: { adapter: "mock", durationMs: 12345 } });
+    // A matched term, so the line has coverage to show ("ar" is the default target).
+    app.glossary.add({ sourceTerm: "Hi", targetTerm: "Salut", sourceLang: "en", targetLang: "ar" });
+    await app.keys.typeText("Hi {name}");
+    app.keys.pressKey("t", { ctrl: true });
+    for (let i = 0; i < 100 && !app.captureCharFrame().includes("Coverage"); i++) {
+      await Bun.sleep(10);
+      await app.renderOnce();
+    }
+    const line = app.captureCharFrame().split("\n").find((l) => l.includes("●")) ?? "";
+    return { line, dot: app.statusDot() };
+  }
+
+  it.each([80, 120])("warns about a lost placeholder and keeps coverage and duration at %d columns", async (width) => {
+    const { line, dot } = await translate(() => "Salut", width);
+    expect(line).toMatch(/● Placeholders: not all kept  ·  Coverage 100%  ·  \d+ms/);
+    expect(dot.equals(parseColor(C.amber))).toBe(true);
+  });
+
+  it("shows no warning when every placeholder is kept", async () => {
+    const { line, dot } = await translate((source) => source.replace("Hi", "Salut"));
+    expect(line).toMatch(/● Coverage 100%  ·  \d+ms/);
+    expect(line).not.toContain("Placeholders");
+    expect(dot.equals(parseColor(C.accent))).toBe(true);
+  });
+});

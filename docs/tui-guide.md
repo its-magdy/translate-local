@@ -27,7 +27,7 @@ The TUI has two tabs; **Tab** cycles between them (it wraps, so pressing it twic
 
 Language selectors at the top control the source and target languages. They start at `defaults.sourceLang` (auto-detect unless you change it) and `defaults.targetLang` (Arabic) from your config. Click one, then press **Up/Down** to change it, and click the source pane again before you press **Ctrl+T**.
 
-The status bar at the bottom shows translation progress, then the duration (plus glossary coverage when a glossary term matched) after each translation, or the error and its hint when one fails.
+The status bar at the bottom shows translation progress, then the duration (plus glossary coverage when a glossary term matched) after each translation, or the error and its hint when one fails. An amber dot with "Placeholders: not all kept" means the translation lost or changed a placeholder such as `{name}` or `%s`, so check it before you use it.
 
 Pressing **Ctrl+T** again while a translation is running cancels it (the model stops generating) and starts a new one.
 
