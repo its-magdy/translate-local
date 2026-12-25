@@ -28,15 +28,15 @@ function wordArray(words: readonly string[]): string {
   return `@(${words.map(word).join(", ")})`;
 }
 
-// `$null` leaves the word to PowerShell's own file completion.
+// PowerShell completes file names whenever a completer returns nothing. That is
+// what paths need. It can't be turned off for other values: returning an empty
+// string does so in 7.7 but throws in 7.4 and 7.6.
 function valueExpr(arg: OptionSpec | PositionalSpec): string {
   switch (arg.takes) {
     case "lang":
       return "$languages";
     case "choice":
       return wordArray(arg.choices ?? []);
-    case "path":
-      return "$null";
     default:
       return "@()";
   }
@@ -97,7 +97,7 @@ ${flags.join("\n")}
     }
 
     # "path --flag" -> values of that flag; "path" -> values of its argument.
-    # $null means a file path, @() means a value that can't be completed.
+    # An empty list leaves the word to PowerShell's file completion.
     $values = @{
 ${values.join("\n")}
     }
@@ -138,16 +138,13 @@ ${values.join("\n")}
         }
         $candidates = @($descriptions.Keys)
     }
-    if ($null -eq $candidates) { return }
 
-    $results = @(foreach ($candidate in $candidates) {
+    foreach ($candidate in $candidates) {
         if (-not $candidate.StartsWith($current, [System.StringComparison]::OrdinalIgnoreCase)) { continue }
         $type = if ($candidate.StartsWith('-')) { 'ParameterName' } else { 'ParameterValue' }
         $tip = if ($descriptions.Contains($candidate)) { $descriptions[$candidate] } else { $candidate }
         [System.Management.Automation.CompletionResult]::new($candidate, $candidate, $type, $tip)
-    })
-    # PowerShell would list files if nothing came back; an empty string stops it.
-    if ($results.Count -eq 0) { '' } else { $results }
+    }
 }
 `;
 }

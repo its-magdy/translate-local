@@ -184,10 +184,8 @@ describe("tl completion", () => {
       ["tl glossary add --fr|", ["--from"]],
       ["tl glossary list --from |", SUPPORTED_LANGUAGES],
       ["tl glossary remove add --|", []],
-      ["tl glossary remove |", []],
-      ["tl translate --max-size |", []],
-      ["tl translate --to cat|", []],
-      ["tl unknown |", []],
+      ["tl translate --to qqq|", []],
+      ["tl unknown --|", []],
       // npm installs `tl` on Windows as a tl.ps1 wrapper script.
       ["./tl.ps1 gl|", ["glossary"]],
       ["tl completion |", ["bash", "zsh", "fish", "powershell"]],
@@ -214,6 +212,10 @@ describe("tl completion", () => {
             join(tmp, "run.ps1"),
             `$ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+# \`tl\` isn't installed here, so PowerShell would search every module for it,
+# which takes minutes on CI's Windows runners.
+Import-Module "$PSHOME/Modules/Microsoft.PowerShell.Management", "$PSHOME/Modules/Microsoft.PowerShell.Utility"
+$env:PSModulePath = "$PWD"
 Get-Content completion.txt | Out-String | Invoke-Expression
 foreach ($line in Get-Content lines.txt) {
     $cursor = $line.IndexOf('|')
@@ -222,14 +224,10 @@ foreach ($line in Get-Content lines.txt) {
 }
 `,
           );
-          // CI runs the tests from PowerShell 7, whose module path breaks 5.1.
-          const env = Object.fromEntries(
-            Object.entries(process.env).filter(([name]) => name.toLowerCase() !== "psmodulepath"),
-          );
           const r = spawnSync(shell, ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "run.ps1"], {
             cwd: tmp,
             encoding: "utf8",
-            env: { ...env, HOME: tmp, USERPROFILE: tmp },
+            env: { ...process.env, HOME: tmp, USERPROFILE: tmp },
           });
           expect(r.stderr).toBe("");
           const results = r.stdout.split(/\r?\n/).filter((l) => l.startsWith("> ")).map((l) => l.slice(2));

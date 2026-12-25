@@ -481,6 +481,9 @@ at each start, so completions stay current after an upgrade. Windows PowerShell
 and PowerShell 7 have separate profiles, so repeat the persistent step in each
 one you use.
 
+Where `tl` has nothing to suggest, such as after `--max-size`, PowerShell lists
+files instead.
+
 If PowerShell reports that running scripts is disabled, allow local scripts for
 your user with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 
