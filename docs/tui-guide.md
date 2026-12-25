@@ -66,7 +66,9 @@ View, add, and delete glossary entries.
 
 ### Deleting an entry
 
-Highlight an entry with **Up/Down**, then press **Ctrl+D** to delete it. There is no confirmation, and the key also works while you are typing in the form, so check the highlighted row first.
+Highlight an entry with **Up/Down**, then press **Ctrl+D** to delete it. There is no confirmation.
+
+Both form inputs must be empty; while either holds text, **Ctrl+D** only edits the input. While a language selector is focused, **Up/Down** change the language and **Ctrl+D** does nothing, so click an input to get back to the list.
 
 ---
 
@@ -76,8 +78,8 @@ Highlight an entry with **Up/Down**, then press **Ctrl+D** to delete it. There i
 |-----|--------|
 | **Ctrl+T** | Translate (cancels a running translation and starts a new one) |
 | **Tab** | Switch to the other tab |
-| **Up / Down** | Glossary tab: move the highlight in the list. With a language selector clicked (either tab): change the language; on the Glossary tab the highlight moves too |
-| **Ctrl+D** | Glossary tab: delete the highlighted entry |
+| **Up / Down** | Glossary tab: move the highlight in the list, also from the text inputs. With a language selector clicked (either tab): change the language instead |
+| **Ctrl+D** | Glossary tab: delete the highlighted entry, when both inputs are empty and no language selector is focused |
 | **Ctrl+Q** / **Ctrl+C** | Quit |
 
 ---

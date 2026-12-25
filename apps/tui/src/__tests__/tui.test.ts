@@ -89,3 +89,75 @@ describe("startup", () => {
     expect(app.sourceText()).toBe("abc");
   });
 });
+
+describe("glossary list keys", () => {
+  const terms = ["one", "two", "three"];
+
+  it("Up/Down move the highlight from the text inputs", async () => {
+    const app = await startGlossary({ terms });
+    const order = app.terms();
+    expect(app.highlighted()).toBe(order[0]);
+    app.keys.pressArrow("down");
+    app.keys.pressArrow("down");
+    expect(app.highlighted()).toBe(order[2]);
+    await app.click("g-tgt-input");
+    app.keys.pressArrow("up");
+    expect(app.highlighted()).toBe(order[1]);
+  });
+
+  it.each(["g-from-picker", "g-to-picker"])("Up/Down only change the language while %s is focused", async (picker) => {
+    const app = await startGlossary({ terms, sourceLang: "en" });
+    const before = app.lang(picker);
+    await app.click(picker);
+    app.keys.pressArrow("down");
+    expect(app.lang(picker)).not.toBe(before);
+    expect(app.highlighted()).toBe(app.terms()[0]);
+    app.keys.pressArrow("down");
+    app.keys.pressArrow("up");
+    app.keys.pressArrow("up");
+    expect(app.lang(picker)).toBe(before);
+    expect(app.highlighted()).toBe(app.terms()[0]);
+    await app.click("g-src-input");
+    app.keys.pressArrow("down");
+    expect(app.highlighted()).toBe(app.terms()[1]);
+    expect(app.lang(picker)).toBe(before);
+  });
+
+  it("Ctrl+D deletes the highlighted entry when the form is empty", async () => {
+    const app = await startGlossary({ terms });
+    const order = app.terms();
+    app.keys.pressArrow("down");
+    app.keys.pressKey("d", { ctrl: true });
+    expect(app.terms()).toEqual([order[0], order[2]]);
+  });
+
+  it.each(["g-src-input", "g-tgt-input"])("Ctrl+D deletes nothing while %s holds text, whichever input is focused", async (filled) => {
+    const app = await startGlossary({ terms });
+    await app.click(filled);
+    // One character with the cursor before it: the input's own Ctrl+D empties
+    // the field, and that same key press must not reach the list.
+    await app.keys.typeText("x");
+    await app.click(filled === "g-src-input" ? "g-tgt-input" : "g-src-input");
+    app.keys.pressKey("d", { ctrl: true });
+    expect(app.terms()).toHaveLength(3);
+    await app.click(filled);
+    app.keys.pressKey("HOME");
+    app.keys.pressKey("d", { ctrl: true });
+    expect(app.terms()).toHaveLength(3);
+    app.keys.pressKey("d", { ctrl: true });
+    expect(app.terms()).toHaveLength(2);
+  });
+
+  it.each(["g-from-picker", "g-to-picker"])("Ctrl+D deletes nothing while %s is focused", async (picker) => {
+    const app = await startGlossary({ terms });
+    await app.click(picker);
+    app.keys.pressKey("d", { ctrl: true });
+    expect(app.terms()).toHaveLength(3);
+  });
+
+  it("Ctrl+D deletes nothing on the Translate tab", async () => {
+    const app = await startApp({ terms });
+    app.keys.pressKey("d", { ctrl: true });
+    expect(app.terms()).toHaveLength(3);
+  });
+});
