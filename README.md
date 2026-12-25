@@ -370,7 +370,7 @@ Details and benchmark numbers: [docs/glossary-guide.md](docs/glossary-guide.md).
 | `tl config status` | Show config and database paths |
 | `tl config path` | Print config file path |
 | `tl languages` | List supported language codes |
-| `tl completion <shell>` | Print a shell completion script (`bash`, `zsh`, `fish`) |
+| `tl completion <shell>` | Print a shell completion script (`bash`, `zsh`, `fish`, `powershell`) |
 
 **Flags shared by every `tl translate` mode:**
 

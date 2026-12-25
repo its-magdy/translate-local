@@ -10,6 +10,7 @@ import { SPEC } from "../completions/spec";
 import { generateBash } from "../completions/bash";
 import { generateZsh, zq } from "../completions/zsh";
 import { generateFish } from "../completions/fish";
+import { generatePowershell, pq } from "../completions/powershell";
 
 import { makeTranslateCommand } from "../commands/translate";
 import { makeGlossaryCommand } from "../commands/glossary";
@@ -58,6 +59,7 @@ describe("tl completion", () => {
     ["bash", generateBash],
     ["zsh", generateZsh],
     ["fish", generateFish],
+    ["powershell", generatePowershell],
   ] as const)("%s output", (_shell, generate) => {
     const out = generate();
 
@@ -139,14 +141,131 @@ describe("tl completion", () => {
     });
   });
 
+  describe("PowerShell", () => {
+    it("doubles every character PowerShell reads as a single quote", () => {
+      expect(pq("it's")).toBe("'it''s'");
+      expect(pq("it\u2019s")).toBe("'it\u2019\u2019s'");
+    });
+
+    // Windows PowerShell 5.1 decodes a program's output with the console's OEM
+    // code page, which would garble anything else.
+    it("output is plain ASCII", () => {
+      expect(generatePowershell()).toMatch(/^[\x00-\x7F]*$/);
+    });
+
+    const flagsOf = (path: string) => {
+      const [name, sub] = path.split(" ");
+      const cmd = SPEC.commands.find((c) => c.name === name)!;
+      return (sub ? cmd.subcommands!.find((c) => c.name === sub)! : cmd).options.map((o) => o.flag);
+    };
+    const commandNames = SPEC.commands.map((c) => c.name);
+    const subNames = (name: string) => SPEC.commands.find((c) => c.name === name)!.subcommands!.map((c) => c.name);
+
+    // `|` marks the cursor.
+    const cases: [line: string, expected: readonly string[]][] = [
+      ["tl |", commandNames],
+      ["tl gl|", ["glossary"]],
+      ["tl GL|", ["glossary"]],
+      ["tl -|", ["--help", "-h", "--version", "-V"]],
+      ["tl --v|", ["--version"]],
+      ["tl glossary |", subNames("glossary")],
+      ["tl glossary ex|", ["export"]],
+      ["tl translate |", flagsOf("translate")],
+      ["tl translate -|", flagsOf("translate")],
+      ["tl translate --|", flagsOf("translate")],
+      ["tl translate --fo|", ["--force", "--format"]],
+      ["tl translate --to |", SUPPORTED_LANGUAGES],
+      ["tl translate --to zh|", SUPPORTED_LANGUAGES.filter((l) => l.startsWith("zh"))],
+      ["tl translate --to 'zh|", SUPPORTED_LANGUAGES.filter((l) => l.startsWith("zh"))],
+      ['tl translate "hello world" --to zh|', SUPPORTED_LANGUAGES.filter((l) => l.startsWith("zh"))],
+      ["tl translate --glossary |", ["prefer", "strict"]],
+      ["tl translate --format raw-|", ["raw-json", "raw-yaml"]],
+      ["tl glossary add --fr|", ["--from"]],
+      ["tl glossary list --from |", SUPPORTED_LANGUAGES],
+      ["tl glossary remove add --|", []],
+      ["tl translate --to qqq|", []],
+      ["tl unknown --|", []],
+      ["./tl.ps1 gl|", ["glossary"]],
+      ["tl completion |", ["bash", "zsh", "fish", "powershell"]],
+      ["tl completion p|", ["powershell"]],
+      ["$x = 1; tl gl|", ["glossary"]],
+      ["tl glo| --json", ["glossary"]],
+      ["tl translate --f| --to ar", ["--from", "--file", "--force", "--format"]],
+      ["tl translate | --to ar", flagsOf("translate")],
+    ];
+
+    // Windows PowerShell 5.1 doesn't call completers for a bare `-` or `--`.
+    const bareDash = / --?\|/;
+
+    // `pwsh` is PowerShell 7, `powershell` is Windows PowerShell 5.1. GitHub's
+    // Windows runners have both.
+    describe.each(["pwsh", "powershell"])("in %s", (shell) => {
+      it.skipIf(!Bun.which(shell))("completes commands, flags, values and paths", () => {
+        const tmp = mkdtempSync(join(tmpdir(), "tl-pwsh-"));
+        try {
+          writeFileSync(join(tmp, "catalog.json"), "{}");
+          writeFileSync(join(tmp, "my catalog.json"), "{}");
+          // npm installs `tl` on Windows as a tl.ps1 wrapper script.
+          writeFileSync(join(tmp, "tl.ps1"), "exit 0");
+          const lines = [...cases.map(([line]) => line), "tl translate --file cat|", "tl translate --file my|"];
+          writeFileSync(join(tmp, "lines.txt"), lines.join("\n"));
+          writeFileSync(join(tmp, "completion.txt"), generatePowershell());
+          writeFileSync(
+            join(tmp, "run.ps1"),
+            `$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+# Keep PowerShell from searching every installed module for a command, which is
+# slow on CI's Windows runners.
+Import-Module "$PSHOME/Modules/Microsoft.PowerShell.Management", "$PSHOME/Modules/Microsoft.PowerShell.Utility"
+$env:PSModulePath = "$PWD"
+$env:PATH = "$PWD" + [System.IO.Path]::PathSeparator + $env:PATH
+Get-Content completion.txt | Out-String | Invoke-Expression
+foreach ($line in Get-Content lines.txt) {
+    $cursor = $line.IndexOf('|')
+    $result = TabExpansion2 -inputScript $line.Remove($cursor, 1) -cursorColumn $cursor
+    '> ' + (@($result.CompletionMatches | ForEach-Object { $_.CompletionText }) -join '|')
+}
+`,
+          );
+          // CI runs the tests from PowerShell 7, whose module path breaks 5.1.
+          const env = Object.fromEntries(
+            Object.entries(process.env).filter(([name]) => name.toLowerCase() !== "psmodulepath"),
+          );
+          const r = spawnSync(shell, ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "run.ps1"], {
+            cwd: tmp,
+            encoding: "utf8",
+            env: { ...env, HOME: tmp, USERPROFILE: tmp },
+            stdio: ["ignore", "pipe", "pipe"],
+            timeout: 55_000,
+          });
+          if (r.status !== 0) throw new Error(`${shell} failed (${r.error?.message ?? r.status}):\n${r.stdout}${r.stderr}`);
+          expect(r.stderr).toBe("");
+          const results = r.stdout.split(/\r?\n/).filter((l) => l.startsWith("> ")).map((l) => l.slice(2));
+          expect(results).toHaveLength(lines.length);
+          const actual = cases.map(([line], i) => [line, results[i]!]);
+          const is51 = shell === "powershell" && process.platform === "win32";
+          expect(actual).toEqual(
+            cases.map(([line, expected]) => [line, is51 && bareDash.test(line) ? "" : expected.join("|")]),
+          );
+          expect(results.at(-2)).toMatch(/^\.[\\/]catalog\.json$/);
+          expect(results.at(-1)).toMatch(/^'\.[\\/]my catalog\.json'$/);
+        } finally {
+          rmSync(tmp, { recursive: true, force: true });
+        }
+        // Windows PowerShell can take over 10 s to start on a busy CI runner.
+      }, 60_000);
+    });
+  });
+
   describe("language list parity", () => {
     // Catches the case where someone adds a language to constants.ts but a
-    // generator's lang embedding wasn't updated. All three generators embed
+    // generator's lang embedding wasn't updated. All the generators embed
     // the list independently, so a regression in any of them must fail here.
     it.each([
       ["bash", generateBash],
       ["zsh", generateZsh],
       ["fish", generateFish],
+      ["powershell", generatePowershell],
     ] as const)("%s includes every entry in SUPPORTED_LANGUAGES", (_shell, gen) => {
       const out = gen();
       for (const lang of SUPPORTED_LANGUAGES) {

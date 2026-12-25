@@ -395,20 +395,21 @@ tl languages --json   # output as JSON object { "ar": "Arabic", ... }
 
 ### `tl completion <shell>`
 
-Print a shell completion script for `bash`, `zsh`, or `fish` to stdout. The
-generator emits a fully static script — language codes, glossary modes, and
-format choices are baked in at generate time, so completions work without
-calling back into `tl` on every Tab press.
+Print a shell completion script for `bash`, `zsh`, `fish`, or `powershell` to
+stdout. The generator emits a fully static script — language codes, glossary
+modes, and format choices are baked in at generate time, so completions work
+without calling back into `tl` on every Tab press.
 
 ```bash
 tl completion bash
 tl completion zsh
 tl completion fish
+tl completion powershell
 ```
 
 | Argument | Description |
 |----------|-------------|
-| `<shell>` | One of `bash`, `zsh`, `fish` |
+| `<shell>` | One of `bash`, `zsh`, `fish`, `powershell` |
 
 **What gets completed:**
 - Top-level commands (`translate`, `glossary`, `context`, `config`, `languages`, `completion`).
@@ -462,11 +463,35 @@ tl completion fish > ~/.config/fish/completions/tl.fish
 Fish auto-loads completion files from that directory. Open a new shell or
 `source` the file to activate immediately.
 
+#### Install — PowerShell
+
+Works in Windows PowerShell 5.1 and PowerShell 7.
+
+```powershell
+# Current shell only:
+tl completion powershell | Out-String | Invoke-Expression
+
+# Persistent (per-user): create your profile if it doesn't exist yet
+if (!(Test-Path $PROFILE)) { New-Item -ItemType File -Path $PROFILE -Force }
+Add-Content $PROFILE "`ntl completion powershell | Out-String | Invoke-Expression"
+```
+
+Open a new shell, or run `. $PROFILE`, to activate. The profile line runs `tl`
+at each start, so completions stay current after an upgrade. Windows PowerShell
+and PowerShell 7 have separate profiles, so repeat the persistent step in each
+one you use.
+
+Where `tl` has nothing to suggest, such as after `--max-size`, PowerShell lists
+files instead. Windows PowerShell 5.1 suggests nothing for a bare `-` or `--`:
+press Tab after the space, or type a letter first (`--f`).
+
+If PowerShell reports that running scripts is disabled, allow local scripts for
+your user with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+
 #### Notes
 
 - The completion script does **not** require `tl` to be on `PATH` at completion time — language codes and choices are baked in at generate time.
 - Re-run `tl completion <shell>` after upgrading `tl` if new commands or flags were added.
-- PowerShell is not supported.
 
 ---
 
