@@ -25,7 +25,7 @@ bun run apps/cli/src/index.ts "hello" --to ar # run the CLI without building
 
 ## Stack & layout
 
-Bun (not Node), strict TypeScript, Bun workspaces + Turborepo, Commander.js CLI, OpenTUI (React) TUI, Zod, `bun:test`, `bun:sqlite` (glossary + context), JSONC config at `~/.config/tl/config.jsonc`.
+Bun (not Node), strict TypeScript, Bun workspaces + Turborepo, Commander.js CLI, OpenTUI (`@opentui/core`, no React) TUI, Zod, `bun:test`, `bun:sqlite` (glossary + context), JSONC config at `~/.config/tl/config.jsonc`.
 
 ```
 packages/shared/     # types, errors, constants, utils

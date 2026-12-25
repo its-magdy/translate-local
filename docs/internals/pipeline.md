@@ -4,7 +4,7 @@ Read before changing `packages/core/src/pipeline.ts`, `terms.ts`, `agreement.ts`
 
 ## Flow
 
-**Pipeline flow**: Preprocess (tag inject) → Context retrieval → Translate → Validate (glossary check) → Postprocess (tag strip) → Agreement repair (gated, see below).
+**Pipeline flow**: Context retrieval (before `runPipeline`, in `TranslationSession.translate()` or `pipelineTranslator()`) → Preprocess (tag inject) → Translate → Postprocess (tag strip, fix-ups) → Validate (glossary check, retries) → Tag and drift checks → Agreement repair (the last two gated, see below).
 
 ## Term Set
 
@@ -44,8 +44,8 @@ Next in the chain, `dropAddedFullStop()` (`punctuation.ts`, not in image mode) d
 
 ## Streaming
 
-**Streaming**: `PipelineOptions` accepts `onChunk?: (chunk: string) => void`. When present, the pipeline forwards it on the first attempt only (retries are silent to avoid concatenating tokens across attempts). The final text can therefore differ from what was streamed (postprocessing, or a retry's result): the CLI reprints it when it differs and the TUI replaces the pane with `result.translated`. The adapter sets `stream: true` and calls `onChunk` per token via NDJSON, while still accumulating the full response for postprocessing. Adapters that don't support streaming ignore the field. CLI streams tokens to stdout only when it is a TTY — piped stdout receives exactly the final postprocessed translation once; TUI updates the output pane with a 16ms render throttle.
+**Streaming**: `PipelineOptions` accepts `onChunk?: (chunk: string) => void`. When present, the pipeline forwards it on the first attempt only (retries are silent to avoid concatenating tokens across attempts). `TranslationSession.translate()` does the same across its placeholder attempts, and passes the stream through `unmaskStream()` when the text has placeholders. The final text can therefore differ from what was streamed (postprocessing, or a retry's result): the CLI reprints it when it differs and the TUI replaces the pane with `result.translated`. The adapter sets `stream: true` and calls `onChunk` per token via NDJSON, while still accumulating the full response for postprocessing. Adapters that don't support streaming ignore the field. CLI streams tokens to stdout only when it is a TTY — piped stdout receives exactly the final postprocessed translation once; TUI updates the output pane with a 16ms render throttle.
 
 ## Image mode
 
-**Image mode**: Pass `imageBase64` in `PipelineOptions` to trigger image translation. In this mode: glossary tag injection is skipped, `source` is set to `""`, and `imageBase64` is forwarded to the adapter unchanged. Context retrieval is also skipped when `queryText` is empty (image-only invocation).
+**Image mode**: Pass `imageBase64` in `PipelineOptions` to trigger image translation. In this mode: glossary tag injection is skipped, `source` is set to `""`, and `imageBase64` is forwarded to the adapter unchanged. `TranslationSession.translate()` also skips context retrieval when `text` is empty (image-only invocation) and placeholder masking for every image.
