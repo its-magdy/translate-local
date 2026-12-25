@@ -262,6 +262,8 @@ describe("stripGlossaryTags", () => {
     expect(stripGlossaryTags('<term translation="نشر">يتم النشر تلقائيًا بعد كل <term translation="كوميت">تثبيت</term>.')).toBe("يتم النشر تلقائيًا بعد كل كوميت.");
     expect(stripGlossaryTags('<term translation="a">x <term translation="b">y <term translation="c">z</term> d')).toBe("x y c d");
     expect(stripGlossaryTags(`<term>un ${sentinel}`)).toBe("un __TLPH_0__");
+    // A tag around another one leaves no stray </term>.
+    expect(stripGlossaryTags(`<term translation="hôte">Hôte : ${sentinel}</term>`)).toBe("Hôte : __TLPH_0__");
     expect(stripGlossaryTags('Le <term translation="hôte"><term translation="hôte">serveur</term>')).toBe("Le hôte");
   });
 
@@ -301,7 +303,8 @@ describe("stripGlossaryTags", () => {
     const regexStrip = (text: string) =>
       replaceTags(text)
         .replace(/<term\s+translation="([^"]*)">([^<]*)/g, (_m, attr: string, rest: string) => (rest.trim().split(/\s+/).length > attr.trim().split(/\s+/).length ? rest : attr))
-        .replace(/<term[^>]*>/g, "");
+        .replace(/<term[^>]*>/g, "")
+        .replaceAll("</term>", "");
     const pieces = ['<term translation="t">', "<term", "<term ", ">", "</term>", "</term", '"', "a", "T", "S", ". ", " ", "\n", "<b>"];
     let seed = 42;
     const rand = (n: number) => {
