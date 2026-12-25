@@ -100,7 +100,7 @@ All run by piping a tiny synthesized fixture through `tl translate --file ... --
 | JSON key order preserved | ✅ |
 | YAML comments preserved (above keys) | ✅ |
 | YAML key order preserved | ✅ |
-| YAML block scalar style (`|`) preserved | ✅ |
+| YAML block scalar style (`\|`) preserved | ✅ |
 
 ### Edge case structures
 
