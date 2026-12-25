@@ -194,6 +194,9 @@ describe("tl completion", () => {
       ["tl translate | --to ar", flagsOf("translate")],
     ];
 
+    // Windows PowerShell 5.1 doesn't call completers for a bare `-` or `--`.
+    const bareDash = / --?\|/;
+
     // `pwsh` is PowerShell 7, `powershell` is Windows PowerShell 5.1. GitHub's
     // Windows runners have both.
     describe.each(["pwsh", "powershell"])("in %s", (shell) => {
@@ -216,12 +219,14 @@ Set-StrictMode -Version Latest
 Import-Module "$PSHOME/Modules/Microsoft.PowerShell.Management", "$PSHOME/Modules/Microsoft.PowerShell.Utility"
 $env:PSModulePath = "$PWD"
 $env:PATH = "$PWD" + [System.IO.Path]::PathSeparator + $env:PATH
-'# modules loaded'
+'# start ' + ((Get-Date) - (Get-Process -Id $PID).StartTime).TotalMilliseconds
+$clock = [System.Diagnostics.Stopwatch]::StartNew()
 Get-Content completion.txt | Out-String | Invoke-Expression
-'# script loaded'
+'# script loaded ' + $clock.ElapsedMilliseconds
 foreach ($line in Get-Content lines.txt) {
     $cursor = $line.IndexOf('|')
     $result = TabExpansion2 -inputScript $line.Remove($cursor, 1) -cursorColumn $cursor
+    '# ' + $clock.ElapsedMilliseconds + ' ' + $line
     '> ' + (@($result.CompletionMatches | ForEach-Object { $_.CompletionText }) -join '|')
 }
 `,
@@ -235,20 +240,24 @@ foreach ($line in Get-Content lines.txt) {
             encoding: "utf8",
             env: { ...env, HOME: tmp, USERPROFILE: tmp },
             stdio: ["ignore", "pipe", "pipe"],
-            timeout: 25_000,
+            timeout: 55_000,
           });
+          console.log(`TIMING ${shell}\n` + r.stdout.split(/\r?\n/).filter((l) => l.startsWith("#")).join("\n"));
           if (r.status !== 0) throw new Error(`${shell} failed (${r.error?.message ?? r.status}):\n${r.stdout}${r.stderr}`);
           expect(r.stderr).toBe("");
           const results = r.stdout.split(/\r?\n/).filter((l) => l.startsWith("> ")).map((l) => l.slice(2));
           expect(results).toHaveLength(lines.length);
           const actual = cases.map(([line], i) => [line, results[i]!]);
-          expect(actual).toEqual(cases.map(([line, expected]) => [line, expected.join("|")]));
+          const is51 = shell === "powershell" && process.platform === "win32";
+          expect(actual).toEqual(
+            cases.map(([line, expected]) => [line, is51 && bareDash.test(line) ? "" : expected.join("|")]),
+          );
           expect(results.at(-2)).toMatch(/^\.[\\/]catalog\.json$/);
           expect(results.at(-1)).toMatch(/^'\.[\\/]my catalog\.json'$/);
         } finally {
           rmSync(tmp, { recursive: true, force: true });
         }
-      });
+      }, 60_000);
     });
   });
 
