@@ -25,8 +25,8 @@ Translate a string, image, or JSON/YAML catalog file.
 
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
-| `--from <lang>` | string | `auto` | Source language (BCP-47 tag, e.g. `en`, `fr`) or `auto` |
-| `--to <lang>` | string | `ar` | Target language (BCP-47 tag) |
+| `--from <lang>` | string | config `defaults.sourceLang` (`auto`) | Source language (BCP-47 tag, e.g. `en`, `fr`) or `auto` |
+| `--to <lang>` | string | config `defaults.targetLang` (`ar`) | Target language (BCP-47 tag) |
 | `--glossary <mode>` | `prefer\|strict` | config `glossary.mode` (`prefer`) | Glossary enforcement mode; overrides `glossary.mode` from the config. `prefer` retries a missed term twice and keeps the best attempt; `strict` retries up to `glossary.maxRetries` times, then fails (see [glossary-guide.md](glossary-guide.md#enforcement-modes)) |
 | `--image <path>` | string | — | Path to an image file; extracts and translates the text in it |
 | `--file <path>` | string | — | Path to a JSON or YAML catalog (see [File mode](#file-mode) below) |
@@ -79,7 +79,7 @@ protects those too. Image translations are left alone.
 request, unloads the model (waiting at most 3 s) and exits `130` (`143` for
 `SIGTERM`). A second Ctrl+C exits immediately. In file mode the keys finished
 so far are written first and the rest are left for the next run (see
-[Interrupting a run](file-translate-guide.md)).
+[Interrupting a run](file-translate-guide.md#atomic-write)).
 
 **JSON output shape (string / image mode):**
 
@@ -188,7 +188,7 @@ tl translate --file en.json --to ar --strict
 }
 ```
 
-Each `failed` entry keeps the dotted `path` and adds the JSON Pointer `pointer` (unambiguous when a key contains a dot) and `tag`, the error `--strict` would have thrown. The source value was written as the fallback for each.
+Each `failed` entry keeps the dotted `path` and adds the JSON Pointer `pointer` (unambiguous when a key contains a dot) and `tag`, the error `--strict` would have thrown. The source value was written as the fallback for each. When a [locale root key](file-translate-guide.md#sync-semantics) was renamed (Rails `en:`), the summary also has `"rootLocaleKey": { "from": "en", "to": "ar" }`.
 
 See [`docs/file-translate-guide.md`](file-translate-guide.md) for deeper coverage of format detection, sync semantics, edge cases, and refused-format rationales.
 
@@ -339,9 +339,13 @@ Configure the adapter backend.
 | `--model <name>` | `translategemma:latest` | Model name |
 | `--endpoint <url>` | `http://localhost:11434` | Ollama API URL |
 
-Each flag is optional and only the ones you pass are changed. The backend is
-always `local` (Ollama); `TL_ADAPTER=mock` swaps in the deterministic mock
-adapter for tests and smoke runs.
+Each flag is optional and only the ones you pass are changed. The file is
+rewritten with every setting spelled out and its comments dropped. If it
+contains a `${VAR}` reference, the command refuses with `CONFIG_INVALID`
+instead of replacing the reference with its value; edit the file by hand.
+
+The backend is always `local` (Ollama); `TL_ADAPTER=mock` swaps in the
+deterministic mock adapter for tests and smoke runs.
 
 ```bash
 tl config connect --model translategemma:latest
@@ -369,7 +373,7 @@ Print the path to the config file.
 
 ```bash
 tl config path
-# ~/.config/tl/config.jsonc
+# /Users/you/.config/tl/config.jsonc
 ```
 
 ---
@@ -499,8 +503,8 @@ your user with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 
 | Variable | Description |
 |----------|-------------|
-| `TL_CONFIG` | Path to a custom config file. Overrides the default `~/.config/tl/config.jsonc`. |
 | `TL_ADAPTER` | `mock` runs the deterministic mock adapter (no Ollama needed) — intended for tests and smoke runs. `ollama` or unset uses Ollama; any other value warns and falls back to Ollama. |
+| `NO_COLOR` | Set to any value to turn off colored output. |
 
 ---
 
@@ -559,7 +563,7 @@ With `--json` (`translate`, `glossary list`, `glossary export`, `context list`)
 the error is a single JSON line on stderr instead:
 
 ```json
-{"error":"CONFIG_INVALID","message":"Config file is not valid JSONC: ...","hint":"Fix the syntax in ~/.config/tl/config.jsonc"}
+{"error":"CONFIG_INVALID","message":"Config file is not valid JSONC: ...","hint":"Fix the syntax in /Users/you/.config/tl/config.jsonc"}
 ```
 
 `error` is the error tag (`TRANSLATION_FAILED` for an unexpected non-`tl` error)
