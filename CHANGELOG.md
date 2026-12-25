@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.5.22] - 2026-12-25
+
+### Added
+- **`tl completion powershell`.** Tab completion for commands, flags, language codes and choices now works in Windows PowerShell 5.1 and PowerShell 7. The [CLI reference](docs/cli-reference.md) has the profile line to add.
+
+### Changed
+- **The TUI runs on OpenTUI 0.9.9** (was 0.7.0).
+- Dependency updates: `commander` 15.1.0 and `@formatjs/icu-messageformat-parser` 3.5.23.
+
+### Fixed
+- **An open glossary tag no longer swallows the text and placeholder after it.** When the model left a term tag open and a placeholder followed, `tl` dropped everything between the two: French `Cache size: {size}` with `cache → antémémoire` could come out as only `Antémémoire`. The text and the placeholder are now kept, and the glossary retries place the term if it is missing.
+- **A context folder and a symlink to it are one source.** `tl context add` through a symlink used to index the same folder twice. It now replaces the existing source, and `tl context remove` accepts either path. If an older release stored a folder under both, add it again to merge them.
+
 ## [0.5.21] - 2026-11-03
 
 ### Changed
