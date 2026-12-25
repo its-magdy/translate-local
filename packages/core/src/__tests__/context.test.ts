@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeEach, afterEach } from "bun:test";
-import { mkdirSync, writeFileSync, rmSync, mkdtempSync, renameSync, chmodSync, realpathSync } from "fs";
+import { mkdirSync, writeFileSync, rmSync, mkdtempSync, renameSync, chmodSync, realpathSync, symlinkSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 import { Database } from "bun:sqlite";
@@ -162,6 +162,138 @@ describe("ContextStore", () => {
       store.addSource(dir);
       expect(() => store.removeSourceByPath(join(dir, "nope"))).toThrow(expect.objectContaining({ tag: "CONTEXT_DB_ERROR" }));
       expect(store.listSources()).toHaveLength(1);
+    });
+  });
+
+  describe("symlinked source paths", () => {
+    let root: string;
+    let real: string;
+    let link: string;
+    beforeEach(() => {
+      root = realpathSync(tmpDir);
+      real = join(root, "real");
+      link = join(root, "link");
+      mkdirSync(real);
+      writeFileSync(join(real, "a.md"), "volcano eruption lava");
+      // A junction needs no admin rights on Windows; the type is ignored elsewhere.
+      symlinkSync(real, link, "junction");
+      store = new ContextStore(dbPath);
+    });
+    const paths = () => store.listSources().map((s) => s.path);
+    // Rows as stored by releases that didn't compare real paths.
+    function insertSource(path: string): void {
+      const db = new Database(dbPath);
+      db.run(`INSERT INTO context_sources (id, path, added_at, index_version) VALUES (?, ?, ?, ?)`, [path, path, new Date().toISOString(), CONTEXT_INDEX_VERSION]);
+      db.close();
+    }
+
+    testFn("a folder and a symlink to it are one source, stored as last added", () => {
+      store.addSource(real);
+      store.addSource(link);
+      expect(paths()).toEqual([link]);
+      store.addSource(real);
+      expect(paths()).toEqual([real]);
+      expect(store.retrieve("volcano")).toHaveLength(1);
+    });
+
+    testFn("a folder below a symlinked parent is the same source", () => {
+      mkdirSync(join(real, "sub"));
+      store.addSource(join(link, "sub"));
+      store.addSource(join(real, "sub"));
+      expect(paths()).toEqual([join(real, "sub")]);
+    });
+
+    test.skipIf(process.platform !== "win32")("letter case doesn't matter on Windows", () => {
+      store.addSource(real);
+      store.addSource(real.toUpperCase());
+      expect(paths()).toEqual([real.toUpperCase()]);
+      store.removeSourceByPath(real);
+      expect(paths()).toEqual([]);
+    });
+
+    testFn("re-adding collapses duplicates stored by an older release", () => {
+      insertSource(real);
+      insertSource(link);
+      store.addSource(real);
+      expect(paths()).toEqual([real]);
+    });
+
+    testFn("re-adding leaves a relative path stored by an older release alone", () => {
+      const cwd = process.cwd();
+      insertSource("real");
+      process.chdir(root);
+      try {
+        store.addSource(real);
+      } finally {
+        process.chdir(cwd);
+      }
+      expect(paths().sort()).toEqual(["real", real].sort());
+    });
+
+    testFn("removeSourceByPath accepts either spelling", () => {
+      store.addSource(link);
+      store.removeSourceByPath(real);
+      expect(paths()).toEqual([]);
+      store.addSource(real);
+      store.removeSourceByPath(link);
+      expect(paths()).toEqual([]);
+    });
+
+    testFn("removeSourceByPath prefers the row stored under the given spelling", () => {
+      insertSource(link);
+      insertSource(real);
+      store.removeSourceByPath(real);
+      expect(paths()).toEqual([link]);
+    });
+
+    testFn("removeSourceByPath accepts either spelling after the folder is deleted", () => {
+      for (const [added, removed] of [[link, real], [real, link], [join(link, "sub"), join(real, "sub")]]) {
+        mkdirSync(join(real, "sub"), { recursive: true });
+        store.addSource(added);
+        rmSync(real, { recursive: true });
+        store.removeSourceByPath(removed);
+        expect(paths()).toEqual([]);
+      }
+    });
+
+    testFn("removeSourceByPath accepts the stored spelling after the symlink is deleted", () => {
+      store.addSource(link);
+      rmSync(link);
+      store.removeSourceByPath(link);
+      expect(paths()).toEqual([]);
+    });
+
+    testFn("a symlink that was turned into a loop doesn't break add or remove", () => {
+      store.addSource(link);
+      rmSync(link);
+      symlinkSync(link, link, "junction");
+      store.addSource(real);
+      expect(paths()).toEqual([link, real]);
+      store.removeSourceByPath(link);
+      expect(paths()).toEqual([real]);
+    });
+
+    // The missing "hop" makes this loop report ENOENT, not ELOOP. Windows
+    // resolves a junction's target when it is created, so it can't form there.
+    test.skipIf(process.platform === "win32")("a dangling symlink whose target leads back to itself doesn't hang", () => {
+      const self = join(root, "self");
+      symlinkSync("hop/../self", self);
+      insertSource(self);
+      store.addSource(real);
+      store.removeSourceByPath(link);
+      expect(paths()).toEqual([self]);
+    });
+
+    permTest("a failed re-add through the other spelling keeps the previous source", () => {
+      store.addSource(real);
+      chmodSync(real, 0o000);
+      try {
+        expect(() => store.addSource(link)).toThrow();
+      } finally {
+        chmodSync(real, 0o755);
+      }
+      expect(paths()).toEqual([real]);
+      expect(store.retrieve("volcano")).toHaveLength(1);
     });
   });
 

@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { randomUUID } from "crypto";
-import { readdirSync, readFileSync, statSync } from "fs";
-import { join, resolve } from "path";
+import { readdirSync, readFileSync, readlinkSync, realpathSync, statSync } from "fs";
+import { basename, dirname, isAbsolute, join, resolve } from "path";
 import type { ContextSource, ContextSnippet } from "@translate-local/shared/types";
 import { TlError } from "@translate-local/shared/errors";
 import { SQLITE_BUSY_TIMEOUT_MS } from "@translate-local/shared/constants";
@@ -95,6 +95,30 @@ function* walkDir(dir: string, skipped: string[], isRoot = true): Generator<stri
   }
 }
 
+// The real path of an absolute path, to tell whether two spellings are the same
+// folder. realpathSync.native() also unifies letter case, 8.3 short names and
+// mapped drives on Windows, which plain realpathSync() doesn't. A path that is
+// deleted or unreadable resolves too: a dangling symlink through its target,
+// anything else through its parent. For comparing only: a mapped drive can come
+// back as a UNC path, so the result is never stored or shown. `seen` holds the
+// links already followed: a looping link can report ENOENT instead of ELOOP.
+function realPath(path: string, seen = new Set<string>()): string {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    const parent = dirname(path);
+    if (parent === path || seen.has(path)) return path;
+    let target: string;
+    try {
+      target = readlinkSync(path);
+    } catch {
+      return join(realPath(parent, seen), basename(path)); // not a symlink
+    }
+    seen.add(path);
+    return realPath(resolve(realPath(parent, seen), target), seen);
+  }
+}
+
 function isSqliteError(err: unknown): boolean {
   return String((err as { code?: unknown })?.code ?? "").startsWith("SQLITE_");
 }
@@ -167,7 +191,8 @@ export class ContextStore {
   /**
    * Index a directory. The path is stored absolute, so a later reindex from
    * another directory reads the same folder and `./docs`/`docs`/the absolute
-   * path are one source.
+   * path are one source. Other spellings through a symlink are the same source
+   * too: the row is replaced and keeps the spelling given last.
    */
   addSource(dirPath: string): AddedContextSource {
     const path = resolve(dirPath);
@@ -187,8 +212,11 @@ export class ContextStore {
     let skippedDirs: string[] = [];
     try {
       this.db.transaction(() => {
-        const existing = this.db.query(`SELECT id FROM context_sources WHERE path = ?`).get(path) as { id: string } | null;
-        if (existing) {
+        const real = realPath(path);
+        for (const existing of this.listSources()) {
+          // A relative path stored by an older release may mean a folder under
+          // another cwd, so it is never replaced.
+          if (!isAbsolute(existing.path) || realPath(existing.path) !== real) continue;
           this._deleteIndexRows(existing.id);
           this.db.run(`DELETE FROM context_sources WHERE id = ?`, [existing.id]);
         }
@@ -225,12 +253,16 @@ export class ContextStore {
 
   /**
    * Remove the source registered for a directory, given in any spelling
-   * (relative paths resolve against the cwd). Rows written by releases that
-   * stored the path as typed are matched by resolving them the same way.
+   * (relative paths resolve against the cwd, symlinks are followed). Rows
+   * written by releases that stored the path as typed are matched by resolving
+   * them the same way. Those releases could also store one folder under two
+   * spellings, so the row with the given spelling goes first.
    */
   removeSourceByPath(dirPath: string): void {
     const path = resolve(dirPath);
-    const match = this.listSources().find((s) => resolve(s.path) === path);
+    const sources = this.listSources();
+    const match = sources.find((s) => resolve(s.path) === path)
+      ?? sources.find((s) => realPath(resolve(s.path)) === realPath(path));
     if (!match) {
       throw new TlError("CONTEXT_DB_ERROR", `No context source found for path: ${dirPath}`, "Run `tl context list` to see the registered paths");
     }
