@@ -21,7 +21,7 @@ The TUI has two tabs; **Tab** cycles between them (it wraps, so pressing it twic
 
 ### Basic usage
 
-1. Type (or paste) text into the left pane
+1. Press **Enter** (or click the left pane) to focus it, then type or paste your text
 2. Press **Ctrl+T** to translate
 3. The translation appears in the right pane
 
@@ -59,14 +59,14 @@ View, add, and delete glossary entries.
 
 ### Adding an entry
 
-1. Type the source term in the left input
-2. Type the target translation in the right input
-3. Set the source and target languages: click a selector, then press **Up/Down**. The source selector has no auto-detect; with the default `defaults.sourceLang` (`auto`) it starts on Afrikaans, so set it before you save
+1. Set the source and target languages: click a selector, then press **Up/Down**. The source selector has no auto-detect; with the default `defaults.sourceLang` (`auto`) it starts on Afrikaans, so set it before you save
+2. Click the left input and type the source term
+3. Click the right input and type the target translation (**Tab** switches tabs, not fields)
 4. Press **Enter** in the target input to save
 
 ### Deleting an entry
 
-Navigate the list with **Up/Down** arrows, then press **Ctrl+D** to delete the selected entry.
+Highlight an entry with **Up/Down**, then press **Ctrl+D** to delete it. There is no confirmation, and the key also works while you are typing in the form, so check the highlighted row first.
 
 ---
 
@@ -76,8 +76,8 @@ Navigate the list with **Up/Down** arrows, then press **Ctrl+D** to delete the s
 |-----|--------|
 | **Ctrl+T** | Translate (cancels a running translation and starts a new one) |
 | **Tab** | Switch to the other tab |
-| **Up / Down** | Navigate glossary list, or change a clicked language selector |
-| **Ctrl+D** | Delete selected glossary entry |
+| **Up / Down** | Glossary tab: move the highlight in the list. With a language selector clicked (either tab): change the language; on the Glossary tab the highlight moves too |
+| **Ctrl+D** | Glossary tab: delete the highlighted entry |
 | **Ctrl+Q** / **Ctrl+C** | Quit |
 
 ---

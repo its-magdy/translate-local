@@ -52,7 +52,7 @@ Installs `tl` and keeps it up to date with `brew upgrade tl`.
 curl -fsSL https://raw.githubusercontent.com/its-magdy/translate-local/main/install.sh | sh
 ```
 
-Auto-detects your platform and architecture, installs to `~/.local/bin`, and patches your shell profile. No `sudo` required. The binary is verified against the release's `SHA256SUMS` before it is installed; on a mismatch (or if no SHA-256 tool is available) the script aborts without installing anything. Set `TL_INSTALL=<dir>` to install elsewhere, or append `-s -- --version X.Y.Z` to `sh` for a specific release.
+Auto-detects your platform and architecture, installs to `~/.local/bin`, and patches your shell profile. No `sudo` required. The binary is verified against the release's `SHA256SUMS` before it is installed; on a mismatch (or if no SHA-256 tool is available) the script aborts without installing anything. To install elsewhere, end the command with `| TL_INSTALL=<dir> sh`; for a specific release, end it with `| sh -s -- --version X.Y.Z`.
 
 ### npm / bun
 
@@ -349,7 +349,7 @@ A glossary term is not just a prompt hint — `tl` checks the output and fixes w
 
 1. **Coverage check** — the target term (or one of its `--forms`) must appear in the output. Inflections count, so Arabic `الكتاب` covers `كتاب`.
 2. **Retries** — a missed term is retried with a reminder listing the missing terms; the last retry is code-switched, handing the model the target term inside the source sentence.
-3. **Tag repair** — the model usually echoes `<term>` tags. `tl` replaces the tagged word with the glossary term, keeping the model's own form when it is one (`hôtes`, `Bereitstellung`) and its sentence-initial capital. When the tag sits on a different word while the term is already elsewhere in the sentence, one extra model call decides whether to keep that word (`metadata.tagChecked`, `metadata.keptWord`). When the tag covers the words next to the term instead, that call's answer is used so they aren't lost (`metadata.tagDrift`).
+3. **Tag repair** — the model usually echoes `<term>` tags. `tl` replaces the tagged word with the glossary term, keeping the model's own form when it is one (`hôtes`, `Bereitstellung`) and its sentence-initial capital. When the tag sits on a different word while the term is already elsewhere in the sentence, one extra model call decides whether to keep that word (`metadata.tagChecked`, `metadata.keptWord`). When the tag covers several words next to the term and the term is missing, that call's answer is returned instead if it still has those words (`metadata.tagDrift`).
 4. **Deterministic fix-ups** — stray quotes around a term are dropped, French/Italian articles are elided (`le hôte` → `l'hôte`), the Arabic article is attached (`بالـ نشر` → `بالنشر`), and a full stop the model added to a source without one is removed (`Save changes` → `Enregistrer les modifications`).
 5. **Agreement repair** — when a term was forced into the output, one extra model call fixes gender/case agreement around it (`eine neue Zweig` → `einen neuen Zweig`). The repair is kept only if every term and placeholder survives (`metadata.repaired`).
 
