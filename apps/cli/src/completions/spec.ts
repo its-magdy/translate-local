@@ -38,7 +38,7 @@ const CATALOG_EXTS = ["json", "yaml", "yml"] as const;
 const GLOSSARY_MODES = ["prefer", "strict"] as const;
 const FILE_FORMATS = ["auto", "json", "yaml", "raw-json", "raw-yaml"] as const;
 
-export const SUPPORTED_SHELLS = ["bash", "zsh", "fish"] as const;
+export const SUPPORTED_SHELLS = ["bash", "zsh", "fish", "powershell"] as const;
 export type SupportedShell = (typeof SUPPORTED_SHELLS)[number];
 
 export const SPEC: RootSpec = {
@@ -153,7 +153,7 @@ export const SPEC: RootSpec = {
     },
     {
       name: "completion",
-      description: "Generate shell completion script (bash, zsh, fish)",
+      description: "Generate shell completion script (bash, zsh, fish, powershell)",
       positionals: [{ name: "shell", required: true, takes: "choice", choices: SUPPORTED_SHELLS }],
       options: [],
     },
