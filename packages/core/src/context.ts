@@ -99,20 +99,22 @@ function* walkDir(dir: string, skipped: string[], isRoot = true): Generator<stri
 // folder. Unlike plain realpathSync() it also resolves a path that is deleted or
 // unreadable: a dangling symlink through its target, anything else through its
 // parent. For comparing only. On Windows a mapped drive can come back as a UNC
-// path, so the result is never stored or shown.
-function realPath(path: string): string {
+// path, so the result is never stored or shown. `seen` holds the links already
+// followed: a looping link can report ENOENT instead of ELOOP.
+function realPath(path: string, seen = new Set<string>()): string {
   try {
     return realpathSync(path);
-  } catch (err) {
+  } catch {
     const parent = dirname(path);
-    if (parent === path || (err as { code?: unknown }).code === "ELOOP") return path;
+    if (parent === path || seen.has(path)) return path;
     let target: string;
     try {
       target = readlinkSync(path);
     } catch {
-      return join(realPath(parent), basename(path)); // not a symlink
+      return join(realPath(parent, seen), basename(path)); // not a symlink
     }
-    return realPath(resolve(realPath(parent), target));
+    seen.add(path);
+    return realPath(resolve(realPath(parent, seen), target), seen);
   }
 }
 

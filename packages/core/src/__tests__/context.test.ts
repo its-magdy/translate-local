@@ -264,6 +264,29 @@ describe("ContextStore", () => {
       store.removeSourceByPath(link);
       expect(paths()).toEqual([real]);
     });
+
+    // The missing "hop" makes this loop report ENOENT, not ELOOP. Windows
+    // resolves a junction's target when it is created, so it can't form there.
+    test.skipIf(process.platform === "win32")("a dangling symlink whose target leads back to itself doesn't hang", () => {
+      const self = join(root, "self");
+      symlinkSync("hop/../self", self);
+      insertSource(self);
+      store.addSource(real);
+      store.removeSourceByPath(link);
+      expect(paths()).toEqual([self]);
+    });
+
+    permTest("a failed re-add through the other spelling keeps the previous source", () => {
+      store.addSource(real);
+      chmodSync(real, 0o000);
+      try {
+        expect(() => store.addSource(link)).toThrow();
+      } finally {
+        chmodSync(real, 0o755);
+      }
+      expect(paths()).toEqual([real]);
+      expect(store.retrieve("volcano")).toHaveLength(1);
+    });
   });
 
   describe("unreadable folders", () => {
