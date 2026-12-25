@@ -75,7 +75,9 @@ export function makeGlossaryView(state: AppState, parent: BoxRenderable): View {
   const langRow = new BoxRenderable(renderer, { id: "glossary-lang-row", flexDirection: "row", height: 1, width: "100%" });
   formContainer.add(langRow);
   langRow.add(new TextRenderable(renderer, { id: "from-label", content: "FROM ", fg: C.textMuted }));
-  const fromPicker = makeLangPicker(renderer, "g-from-picker", config.defaults?.sourceLang ?? "en", false);
+  // An entry needs a real source language, so this picker has no "auto".
+  const defaultFrom = config.defaults.sourceLang === "auto" ? "en" : config.defaults.sourceLang;
+  const fromPicker = makeLangPicker(renderer, "g-from-picker", defaultFrom, false);
   langRow.add(fromPicker.renderable);
   langRow.add(new TextRenderable(renderer, { id: "arrow-g", content: "  →  ", fg: C.accent }));
   langRow.add(new TextRenderable(renderer, { id: "to-label-g", content: "TO ", fg: C.textMuted }));

@@ -161,3 +161,18 @@ describe("glossary list keys", () => {
     expect(app.terms()).toHaveLength(3);
   });
 });
+
+describe("glossary add form", () => {
+  it.each([
+    [undefined, "en"],
+    ["auto", "en"],
+    ["de", "de"],
+  ])("with defaults.sourceLang %p, a quick add is stored under %s", async (sourceLang, expected) => {
+    const app = await startGlossary({ sourceLang });
+    await app.keys.typeText("new");
+    await app.click("g-tgt-input");
+    await app.keys.typeText("neu");
+    app.keys.pressEnter();
+    expect(app.glossary.list()).toMatchObject([{ sourceTerm: "new", targetTerm: "neu", sourceLang: expected, targetLang: "ar" }]);
+  });
+});

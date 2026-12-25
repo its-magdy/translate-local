@@ -59,8 +59,8 @@ View, add, and delete glossary entries.
 
 ### Adding an entry
 
-1. Set the source and target languages: click a selector, then press **Up/Down**. The source selector has no auto-detect; with the default `defaults.sourceLang` (`auto`) it starts on Afrikaans, so set it before you save
-2. Click the left input and type the source term
+1. Set the source and target languages: click a selector, then press **Up/Down**. They start at `defaults.sourceLang` and `defaults.targetLang`; the source selector has no auto-detect, so with the default `auto` it starts on English
+2. Type the source term in the left input. It has the focus when you open the tab; click it if you changed a language
 3. Click the right input and type the target translation (**Tab** switches tabs, not fields)
 4. Press **Enter** in the target input to save
 
