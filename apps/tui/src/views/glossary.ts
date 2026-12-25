@@ -75,7 +75,9 @@ export function makeGlossaryView(state: AppState, parent: BoxRenderable): View {
   const langRow = new BoxRenderable(renderer, { id: "glossary-lang-row", flexDirection: "row", height: 1, width: "100%" });
   formContainer.add(langRow);
   langRow.add(new TextRenderable(renderer, { id: "from-label", content: "FROM ", fg: C.textMuted }));
-  const fromPicker = makeLangPicker(renderer, "g-from-picker", config.defaults?.sourceLang ?? "en", false);
+  // An entry needs a real source language, so this picker has no "auto".
+  const defaultFrom = config.defaults.sourceLang === "auto" ? "en" : config.defaults.sourceLang;
+  const fromPicker = makeLangPicker(renderer, "g-from-picker", defaultFrom, false);
   langRow.add(fromPicker.renderable);
   langRow.add(new TextRenderable(renderer, { id: "arrow-g", content: "  →  ", fg: C.accent }));
   langRow.add(new TextRenderable(renderer, { id: "to-label-g", content: "TO ", fg: C.textMuted }));
@@ -98,12 +100,6 @@ export function makeGlossaryView(state: AppState, parent: BoxRenderable): View {
 
   let selectedIdx = 0;
   let entries: GlossaryEntry[] = [];
-  let listFocused = true;
-
-  [srcInput, tgtInput].forEach(input => {
-    input.on("focus", () => { listFocused = false; });
-    input.on("blur",  () => { listFocused = true; });
-  });
 
   srcInput.onContentChange = () => {
     const val = srcInput.value;
@@ -165,19 +161,28 @@ export function makeGlossaryView(state: AppState, parent: BoxRenderable): View {
     if (newRow) newRow.backgroundColor = C.selectionBg;
   }
 
-  // List navigation keyboard
+  // List keys. They work from the text inputs, where the focus starts, but
+  // a focused language picker keeps its keys. This runs before the focused
+  // renderable handles the key, so it sees the inputs as they were.
+  // A held Ctrl+D arrives as ordinary key presses, so once it has edited the
+  // form it deletes no entry until another key is pressed.
+  let ctrlDEdits = false;
   renderer.keyInput.on("keypress", (key) => {
     if (!container.visible) return;
+    if (!(key.name === "d" && key.ctrl)) ctrlDEdits = false;
+    else if (srcInput.value || tgtInput.value) ctrlDEdits = true;
+    if (fromPicker.renderable.focused || toPicker.renderable.focused) return;
     if (key.name === "up") {
-      if (listFocused && selectedIdx > 0) updateSelection(selectedIdx - 1);
+      if (selectedIdx > 0) updateSelection(selectedIdx - 1);
       return;
     }
     if (key.name === "down") {
-      if (listFocused && selectedIdx < entries.length - 1) updateSelection(selectedIdx + 1);
+      if (selectedIdx < entries.length - 1) updateSelection(selectedIdx + 1);
       return;
     }
     if (key.name === "d" && key.ctrl) {
-      if (entries[selectedIdx]) {
+      // With text in the form, Ctrl+D is the input's delete key.
+      if (!ctrlDEdits && entries[selectedIdx]) {
         glossaryStore.remove(entries[selectedIdx].id);
         refreshList();
       }

@@ -21,13 +21,13 @@ The TUI has two tabs; **Tab** cycles between them (it wraps, so pressing it twic
 
 ### Basic usage
 
-1. Press **Enter** (or click the left pane) to focus it, then type or paste your text
+1. Type or paste your text; the source pane has the focus when the TUI starts
 2. Press **Ctrl+T** to translate
 3. The translation appears in the right pane
 
 Language selectors at the top control the source and target languages. They start at `defaults.sourceLang` (auto-detect unless you change it) and `defaults.targetLang` (Arabic) from your config. Click one, then press **Up/Down** to change it, and click the source pane again before you press **Ctrl+T**.
 
-The status bar at the bottom shows translation progress, then the duration (plus glossary coverage when a glossary term matched) after each translation, or the error and its hint when one fails.
+The status bar at the bottom shows translation progress, then the duration (plus glossary coverage when a glossary term matched) after each translation, or the error and its hint when one fails. An amber dot with "Placeholders: not all kept" means the translation lost or changed a placeholder such as `{name}` or `%s`, so check it before you use it.
 
 Pressing **Ctrl+T** again while a translation is running cancels it (the model stops generating) and starts a new one.
 
@@ -59,14 +59,16 @@ View, add, and delete glossary entries.
 
 ### Adding an entry
 
-1. Set the source and target languages: click a selector, then press **Up/Down**. The source selector has no auto-detect; with the default `defaults.sourceLang` (`auto`) it starts on Afrikaans, so set it before you save
-2. Click the left input and type the source term
+1. Set the source and target languages: click a selector, then press **Up/Down**. They start at `defaults.sourceLang` and `defaults.targetLang`; the source selector has no auto-detect, so with the default `auto` it starts on English
+2. Type the source term in the left input. It has the focus when you open the tab; click it if you changed a language
 3. Click the right input and type the target translation (**Tab** switches tabs, not fields)
 4. Press **Enter** in the target input to save
 
 ### Deleting an entry
 
-Highlight an entry with **Up/Down**, then press **Ctrl+D** to delete it. There is no confirmation, and the key also works while you are typing in the form, so check the highlighted row first.
+Highlight an entry with **Up/Down**, then press **Ctrl+D** to delete it. There is no confirmation.
+
+Both form inputs must be empty; while either holds text, **Ctrl+D** only edits the input. If you emptied the input with **Ctrl+D**, press another key, such as **Up/Down**, before **Ctrl+D** deletes an entry. While a language selector is focused, **Up/Down** change the language and **Ctrl+D** does nothing, so click an input to get back to the list.
 
 ---
 
@@ -76,8 +78,8 @@ Highlight an entry with **Up/Down**, then press **Ctrl+D** to delete it. There i
 |-----|--------|
 | **Ctrl+T** | Translate (cancels a running translation and starts a new one) |
 | **Tab** | Switch to the other tab |
-| **Up / Down** | Glossary tab: move the highlight in the list. With a language selector clicked (either tab): change the language; on the Glossary tab the highlight moves too |
-| **Ctrl+D** | Glossary tab: delete the highlighted entry |
+| **Up / Down** | Glossary tab: move the highlight in the list, also from the text inputs. With a language selector clicked (either tab): change the language instead |
+| **Ctrl+D** | Glossary tab: delete the highlighted entry, when both inputs are empty and no language selector is focused |
 | **Ctrl+Q** / **Ctrl+C** | Quit |
 
 ---

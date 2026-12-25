@@ -22,6 +22,10 @@ function detectIndent(text: string): number {
   return m[1].length;
 }
 
+// Every --format refuses these files (raw-json can't parse YAML), so inlining
+// is the only way through. A leftover anchor is refused too.
+const INLINE_HINT = "Replace each alias (*name) with the value it points to and remove the anchors (&name), then translate again.";
+
 function refuseIfDocumentHas(doc: Document.Parsed, src: string): void {
   const directiveMatch = src.match(/^%YAML\s+(\d+\.\d+)/m);
   if (directiveMatch && directiveMatch[1] === "1.1") {
@@ -39,7 +43,7 @@ function refuseIfDocumentHas(doc: Document.Parsed, src: string): void {
       throw new TlError(
         "FILE_INVALID_FORMAT",
         "YAML aliases are not supported",
-        "Inline the alias before translating, or use --format raw-json (which loses YAML round-trip).",
+        INLINE_HINT,
       );
     }
     if (isScalar(node)) {
@@ -47,7 +51,7 @@ function refuseIfDocumentHas(doc: Document.Parsed, src: string): void {
         throw new TlError(
           "FILE_INVALID_FORMAT",
           "YAML anchors are not supported",
-          "Inline the anchored value, or use --format raw-json.",
+          INLINE_HINT,
         );
       }
       const tag = (node as Scalar).tag;
@@ -63,7 +67,7 @@ function refuseIfDocumentHas(doc: Document.Parsed, src: string): void {
     if (isMap(node)) {
       const m = node as YAMLMap;
       if (m.anchor) {
-        throw new TlError("FILE_INVALID_FORMAT", "YAML anchors are not supported", "Inline the anchored block.");
+        throw new TlError("FILE_INVALID_FORMAT", "YAML anchors are not supported", INLINE_HINT);
       }
       for (const item of m.items) {
         stack.push(item.key);
@@ -72,7 +76,7 @@ function refuseIfDocumentHas(doc: Document.Parsed, src: string): void {
     } else if (isSeq(node)) {
       const s = node as YAMLSeq;
       if (s.anchor) {
-        throw new TlError("FILE_INVALID_FORMAT", "YAML anchors are not supported", "Inline the anchored block.");
+        throw new TlError("FILE_INVALID_FORMAT", "YAML anchors are not supported", INLINE_HINT);
       }
       for (const item of s.items) stack.push(item);
     }

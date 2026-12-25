@@ -156,6 +156,7 @@ describe("tl CLI", () => {
       expect(r.exitCode).toBe(1);
       expect(r.stderr).toContain("INVALID_LANGUAGE");
       expect(r.stderr).toContain("xx-nope");
+      expect(r.stderr).toContain("Run `tl languages`");
     });
 
     it("shows help for glossary add", () => {

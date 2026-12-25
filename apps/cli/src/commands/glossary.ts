@@ -67,7 +67,7 @@ export function makeGlossaryCommand(): Command {
     .action((opts: { source: string; target: string; from: string; to: string; domain?: string; note?: string; forms?: string }) => runAction(async () => {
       for (const lang of [opts.from, opts.to]) {
         if (!isSupported(lang)) {
-          throw new TlError("INVALID_LANGUAGE", `Unsupported language code: "${lang}"`, "Run `tl config status` to see supported codes.");
+          throw new TlError("INVALID_LANGUAGE", `Unsupported language code: "${lang}"`, "Run `tl languages` to see supported codes.");
         }
       }
       const entry = await withGlossary((store) =>

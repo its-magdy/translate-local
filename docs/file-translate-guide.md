@@ -375,7 +375,7 @@ Context retrieval also runs per leaf, with the source value as the query. If you
 | **Lingui full mode** | The multi-field shape (`translation`, `message`, `description`, `origin`) needs a strategy for which fields to translate, which to leave. | Use Lingui minimal mode (`{ id: "translation" }`). |
 | **Multi-document YAML** (`---` separator) | Phase B refusal — uncommon in i18n catalogs; supporting it cleanly needs work we haven't done. | Split the file. |
 | **YAML 1.1 directive** (`%YAML 1.1`) | The Norway problem (`no` → `false`) and other implicit-typing bugs make round-trip unreliable. | Re-save as YAML 1.2 (modern editors default to this). |
-| **YAML anchors / aliases** | Modifying an anchored value mutates all aliases. Translating once propagates everywhere — sometimes desirable, sometimes not. Detecting "shared between translatable and non-translatable contexts" is hard to do safely. | Inline the alias. |
+| **YAML anchors / aliases** | Modifying an anchored value mutates all aliases. Translating once propagates everywhere — sometimes desirable, sometimes not. Detecting "shared between translatable and non-translatable contexts" is hard to do safely. | Replace each alias with its value and remove the anchors. No `--format` value bypasses this. |
 
 ---
 

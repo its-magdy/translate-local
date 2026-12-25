@@ -142,11 +142,13 @@ export function makeTranslateView(state: AppState, parent: BoxRenderable): View 
   });
   statusContainer.add(shortcuts);
 
-  function updateStatus(dotColor: string, text: string) {
+  // flexShrink 0 keeps the whole status on a narrow terminal, cutting the
+  // shortcuts instead.
+  function updateStatus(dotColor: string, text: string, flexShrink = 1) {
     destroyById(statusContainer, "status-dot");
     destroyById(statusContainer, "status-text");
-    statusContainer.add(new TextRenderable(renderer, { id: "status-dot", content: `● `, fg: dotColor }));
-    statusContainer.add(new TextRenderable(renderer, { id: "status-text", content: text + "  ", fg: C.textSecondary }));
+    statusContainer.add(new TextRenderable(renderer, { id: "status-dot", content: `● `, fg: dotColor, flexShrink }));
+    statusContainer.add(new TextRenderable(renderer, { id: "status-text", content: text + "  ", fg: C.textSecondary, flexShrink }));
   }
 
   function paneWidth(): number {
@@ -318,7 +320,9 @@ export function makeTranslateView(state: AppState, parent: BoxRenderable): View 
           // With no glossary hit the pipeline reports 100%, so only show
           // coverage when a term matched.
           const coverage = result.glossaryTerms > 0 ? `Coverage ${Math.round(result.glossaryCoverage * 100)}%  ·  ` : "";
-          updateStatus(C.accent, `${coverage}${result.metadata.durationMs}ms`);
+          const status = `${coverage}${result.metadata.durationMs}ms`;
+          if (result.metadata.placeholderMismatch) updateStatus(C.amber, `Placeholders: not all kept  ·  ${status}`, 0);
+          else updateStatus(C.accent, status);
         })
         .catch((err: unknown) => {
           if (abort.signal.aborted) return;
