@@ -203,6 +203,14 @@ describe("ContextStore", () => {
       expect(paths()).toEqual([join(real, "sub")]);
     });
 
+    test.skipIf(process.platform !== "win32")("letter case doesn't matter on Windows", () => {
+      store.addSource(real);
+      store.addSource(real.toUpperCase());
+      expect(paths()).toEqual([real.toUpperCase()]);
+      store.removeSourceByPath(real);
+      expect(paths()).toEqual([]);
+    });
+
     testFn("re-adding collapses duplicates stored by an older release", () => {
       insertSource(real);
       insertSource(link);

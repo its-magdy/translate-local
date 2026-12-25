@@ -96,14 +96,15 @@ function* walkDir(dir: string, skipped: string[], isRoot = true): Generator<stri
 }
 
 // The real path of an absolute path, to tell whether two spellings are the same
-// folder. Unlike plain realpathSync() it also resolves a path that is deleted or
-// unreadable: a dangling symlink through its target, anything else through its
-// parent. For comparing only. On Windows a mapped drive can come back as a UNC
-// path, so the result is never stored or shown. `seen` holds the links already
-// followed: a looping link can report ENOENT instead of ELOOP.
+// folder. realpathSync.native() also unifies letter case, 8.3 short names and
+// mapped drives on Windows, which plain realpathSync() doesn't. A path that is
+// deleted or unreadable resolves too: a dangling symlink through its target,
+// anything else through its parent. For comparing only: a mapped drive can come
+// back as a UNC path, so the result is never stored or shown. `seen` holds the
+// links already followed: a looping link can report ENOENT instead of ELOOP.
 function realPath(path: string, seen = new Set<string>()): string {
   try {
-    return realpathSync(path);
+    return realpathSync.native(path);
   } catch {
     const parent = dirname(path);
     if (parent === path || seen.has(path)) return path;
