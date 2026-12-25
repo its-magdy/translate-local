@@ -50,7 +50,9 @@ bun run typecheck
 bun run scripts/bench/strict-glossary.ts --runs 10
 ```
 
-Model output is not deterministic, so a single passing run proves little. When you change prompts, glossary tagging, placeholder masking or retry logic, run `scripts/bench/strict-glossary.ts` before and after and compare the per-case success rates. `--only <caseId,...>` limits the run to some cases and `--label <name>` names the results file. Results (every prompt and raw model output) go to `scripts/bench/results/`, which is gitignored. The script uses temp databases and never touches `~/.config/tl`. `scripts/bench/agreement.ts` (same flags, plus `--mode prefer|strict`) checks that the words around a glossary term agree with it (articles, elision, gender, case), not only that the term is there. `scripts/bench/file-mode.ts` (`--langs fr,de,ar`, `--runs`, `--mode`, `--label`) translates the 131-leaf catalog in `scripts/bench/fixtures/dashboard.en.json` per language and reports model calls, agreement repair calls, applied repairs, leaves missing a glossary term and failed leaves, so file-mode cost and quality can be compared before and after a change.
+Model output is not deterministic, so a single passing run proves little. When you change prompts, glossary tagging, placeholder masking or retry logic, run `scripts/bench/strict-glossary.ts` before and after and compare the per-case success rates. `--only <caseId,...>` limits the run to some cases and `--label <name>` names the results file. Results (every prompt and raw model output) go to `scripts/bench/results/`, which is gitignored. The script uses temp databases and never touches `~/.config/tl`. `scripts/bench/agreement.ts` (same flags; both also take `--mode prefer|strict`) checks that the words around a glossary term agree with it (articles, elision, gender, case), not only that the term is there. `scripts/bench/file-mode.ts` (`--langs fr,de,ar`, `--runs`, `--mode`, `--label`) translates the 131-leaf catalog in `scripts/bench/fixtures/dashboard.en.json` per language and reports model calls, agreement repair calls, applied repairs, leaves missing a glossary term and failed leaves, so file-mode cost and quality can be compared before and after a change. `scripts/bench/tag-check-probe.ts` measures, against real Ollama, how often the tag check keeps a tagged word and whether that was right.
+
+`scripts/bench/replay.ts` needs no model: it replays the file-mode runs saved in `scripts/bench/results/` and compares every line written. It only covers runs you have saved, so run `scripts/bench/file-mode.ts` first (that needs Ollama). For a change to the pipeline, postprocessing or file mode, run it with `--out /tmp/before.json` on `main` and with `--diff /tmp/before.json` on your branch; a refactor should show 0 differences.
 
 ## Pre-Commit Checklist
 
@@ -107,7 +109,7 @@ CI runs on every pull request and on pushes to `main`:
 
 ```
 packages/shared/    @translate-local/shared    — Types, errors, constants, utils
-packages/core/      @translate-local/core      — Config, glossary, pipeline, context
+packages/core/      @translate-local/core      — Config, glossary, pipeline, context, session, file mode
 packages/adapters/  @translate-local/adapters  — Adapter implementations
 apps/cli/           (private)     — Commander.js CLI
 apps/tui/           (private)     — Terminal UI

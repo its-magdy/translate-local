@@ -42,6 +42,9 @@ A term the translation contains because the tool put it there (a code-switched r
 **Tag check**:
 An extra question to the model, asked when the model wrapped a term's marker around some other word while writing the term elsewhere: whether that other word translates a different part of the source and should stay.
 
+**Drift check**:
+The same extra question, asked when the marker holds the words next to a term and the term appears nowhere: whether those words translate other parts of the source, in which case the model's new answer replaces the attempt.
+
 **Agreement repair**:
 An extra request that asks the model to fix the grammar around forced terms (gender, case, articles) without changing the terms.
 _Avoid_: proofreading pass, fix-up (fix-ups are the tool's own rule-based corrections)
@@ -72,4 +75,4 @@ _Avoid_: segment, chunk
 What became of a leaf the tool tried to translate: translated (with its value), or failed (with the reason and the error `--strict` would raise). A leaf can also be kept as its source without a model call (metadata, skipped values) or refused (ICU the catalog can't hold).
 
 **Placeholder**:
-A part of a leaf that must reach the translation unchanged, such as `{name}`; it is hidden from the model behind a **sentinel** token.
+A part of a leaf, or of a text to translate, that must reach the translation unchanged, such as `{name}`; it is hidden from the model behind a **sentinel** token.

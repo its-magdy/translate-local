@@ -21,5 +21,4 @@ Keep feedback concise.
 
 ## CI / GitHub Actions notes
 
-- `actions/checkout@v6` is the current stable version (as of 2026-02). Using v6 is correct.
-- `anthropics/claude-code-action@v1` is the stable pin. Do NOT flag `@v6` or `@v1` as outdated.
+- Actions are pinned to a commit SHA with the version in a comment (for example `actions/checkout@<sha> # v7.0.1`). Dependabot updates them monthly. Do NOT flag these pins as outdated.

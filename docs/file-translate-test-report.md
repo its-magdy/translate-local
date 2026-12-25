@@ -100,7 +100,7 @@ All run by piping a tiny synthesized fixture through `tl translate --file ... --
 | JSON key order preserved | ✅ |
 | YAML comments preserved (above keys) | ✅ |
 | YAML key order preserved | ✅ |
-| YAML block scalar style (`|`) preserved | ✅ |
+| YAML block scalar style (`\|`) preserved | ✅ |
 
 ### Edge case structures
 
@@ -272,6 +272,8 @@ TEST_INTEGRATION=1 bun run test
 # Adapter tests (require Ollama with translategemma:latest pulled)
 TEST_ADAPTER=1 bun run test
 ```
+
+> Since 0.4.2 `TEST_INTEGRATION` has no effect: `bun run test` runs the integration tests too.
 
 For a quick end-to-end smoke:
 

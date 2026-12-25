@@ -28,17 +28,23 @@ tl "machine learning model" --from en --to ar --glossary prefer
 
 ### `strict`
 
-If any glossary terms are missing from the translation, the pipeline retries (up to `glossary.maxRetries` times, default 2). Each retry adds a hint to the prompt listing the missing terms, except the last one, which is code-switched. If they are still missing after all retries, the command exits with error code 1.
+If any glossary terms are missing from the translation, the pipeline retries (up to `glossary.maxRetries` times, default 2, range 0–10). Each retry adds a hint to the prompt listing the missing terms, except the last one, which is code-switched. If they are still missing after all retries, the command exits with error code 1.
+
+```bash
+tl "machine learning model" --from en --to ar --glossary strict
+```
+
+Use `strict` for legal, medical, or technical content where term accuracy is non-negotiable.
 
 ### Code-switched last retry
 
-In both modes, the last retry sends the source with each glossary term already replaced by its target term (`Restart the hôte.`, tagged as `<term translation="hôte">hôte</term>`) and no reminder. The model then writes the sentence around the term itself, which also tends to get the article and agreement right. Placeholders are sent unchanged.
+In both modes, the last retry sends the source with each glossary term already replaced by its target term (`Restart the hôte.`, tagged as `<term translation="hôte">hôte</term>`) and no reminder. The model then writes the sentence around the term itself, which also tends to get the article and agreement right. Placeholders are sent unchanged. If the first attempt started with a capital and this one doesn't, because the text starts with a lowercase term, its first letter is raised (terms like `iOS` or `.env` stay as written).
 
 When the term is written in a different script from the source word (`cache → الكاش`), the tag also carries the source word, `<term translation="الكاش" source="cache">الكاش</term>`. This keeps the word's meaning: `الكاش` also reads as "cash", and without the source word `Cleared the {name} الكاش.` came back as a payment sentence. Terms in the same script as the source word (`server → host` in Italian) don't get it, because the model would copy the source word instead of the term. Chinese, Japanese and Korean terms don't get it either: there it didn't help the term and the model dropped placeholders more often. Nor do Latin-script terms translated from a non-Latin source (`サーバー → host` from Japanese): the model translated the source word itself and wrote "server" instead of the term. So a same-script term that is also another word can still change the sentence's meaning on this retry; check translations of such terms.
 
 ### Term tags in the output
 
-The model often copies the `<term>` tag into its output with a word of its own inside. `tl` replaces each such tag with the glossary term, unless the word inside is the model's own form of the term, which it keeps: one that contains the term (case-insensitive) and has no more words than it, after trimming and dropping surrounding quotes. So `<term translation="كوميت">الكوميت</term>` keeps the article (`الكوميت`), `<term translation="نشر">انشر</term>` keeps the imperative (`انشر`), and `<term translation="hôte">hôtes</term>` keeps the plural, while `<term translation="Zweig">Abteilung</term>` becomes `Zweig`. The part matching the term is written exactly as the glossary has it (`HÔTE` → `hôte`), except that a capital first letter the model gave an all-lowercase term is kept (`Hôtes`, German `Bereitstellen`), so the coverage check always finds it. When a replaced word starts with a capital at the start of the text, a line or a sentence, the term is capitalized too (`<term translation="hôte">Serveur</term> : détails` → `Hôte : détails`). Terms with any capital letter of their own (`iOS`, `Zweig`) are always written as the glossary has them. A tag the model never closed is always replaced by the term.
+The model often copies the `<term>` tag into its output with a word of its own inside. `tl` replaces each such tag with the glossary term, unless the word inside is the model's own form of the term, which it keeps: one that contains the term (case-insensitive) and has no more words than it, after trimming and dropping surrounding quotes. So `<term translation="كوميت">الكوميت</term>` keeps the article (`الكوميت`), `<term translation="نشر">انشر</term>` keeps the imperative (`انشر`), and `<term translation="hôte">hôtes</term>` keeps the plural, while `<term translation="Zweig">Abteilung</term>` becomes `Zweig`. The part matching the term is written exactly as the glossary has it (`HÔTE` → `hôte`), except that a capital first letter the model gave an all-lowercase term is kept (`Hôtes`, German `Bereitstellen`), so the coverage check always finds it. When a replaced word starts with a capital at the start of the text, a line or a sentence, the term is capitalized too (`<term translation="hôte">Serveur</term> : détails` → `Hôte : détails`). Terms with any capital letter of their own (`iOS`, `Zweig`) are always written as the glossary has them. When the model leaves a tag open, `tl` replaces it and the text after it with the term only if that text has no more words than the term. Otherwise, or when a complete tag follows, only the tag goes and the text stays (`<term translation="antémémoire">Taille du cache : 5 Mo` → `Taille du cache : 5 Mo`), and a missing term is left to the glossary retries.
 
 ### Tag check: a term tagged around the wrong word
 
@@ -107,7 +113,8 @@ After every attempt, `tl` fixes a few deterministic mistakes right around a glos
 - quotes or em dashes wrapped directly around the term are dropped (`« hôte »` → `hôte`); in French and Italian a lone em dash right before it is dropped too (`il —host` → `l'host`);
 - French and Italian articles and contractions are elided before a term that starts with a vowel or a mute h: `le hôte` → `l'hôte`, `au hôte` → `à l'hôte`, `ce hôte` → `cet hôte`, `il host` → `l'host`. French words with an aspirated h (`héros`, `hasard`, `haut`, …) keep their article;
 - in Arabic, a detached article before a term that already starts with `ال` is dropped (`الـ الكاش` → `الكاش`);
-- in Arabic, a detached article before any other term written in Arabic script is attached to it (`الـ كوميت` → `الكوميت`, `بالـ نشر` → `بالنشر`). A Latin-script term keeps the detached form (`الـ API`).
+- in Arabic, a detached article before any other term written in Arabic script is attached to it (`الـ كوميت` → `الكوميت`, `بالـ نشر` → `بالنشر`). A Latin-script term keeps the detached form (`الـ API`);
+- in Arabic, the preposition `ل` is joined to a term that starts with `ال` (`لـ الكاش` → `للكاش`, `للاللغة` → `للغة`).
 
 Independently of the glossary, a full stop the model adds to a source that has
 no sentence-final punctuation is dropped (`Save changes` → `Enregistrer les
@@ -123,12 +130,6 @@ Gender and case agreement can't be fixed by rules: the right form depends on the
 - the result came from the code-switched last retry, where `tl` put the term into the source.
 
 A translation where the model wrote the term itself, one without glossary terms, an image translation, and placeholders alone never trigger it. TranslateGemma usually echoes the tag, so expect this extra call on most translations that contain a glossary term; translations without one never pay for it. The repaired text is kept only if it still contains every glossary term the draft had and exactly the same placeholders, adds no `*` (the model sometimes bolds the term), is more than the draft plus a final period or other sentence-ending mark the source doesn't have (so `Delete the branch` stays `Löschen Sie den Zweig`, without a period), and its length is within 1.3× of the draft's; otherwise, or if the call fails, the unrepaired translation is returned. The repair only reaches what the model knows: it fixed `eine neue Zweig` and `Chaque validation doit être signé` in the agreement benchmark, but not `l'antémémoire est plein` (the 4B model doesn't know the rare word is feminine). With `--json`, a repaired result has `"repaired": true` in its `metadata`.
-
-```bash
-tl "machine learning model" --from en --to ar --glossary strict
-```
-
-Use `strict` for legal, medical, or technical content where term accuracy is non-negotiable.
 
 ## Other forms of a term
 
@@ -178,7 +179,7 @@ Import:
 tl glossary import ./terms.csv
 ```
 
-Duplicate entries (same source, target, source_lang, target_lang) are silently skipped, except that a duplicate row with forms replaces the stored entry's forms. The whole file is imported in a single transaction — if the import fails partway, no rows are written.
+Duplicate entries (same source, target, source_lang, target_lang) are silently skipped, except that a duplicate row with forms replaces the stored entry's forms. The whole file is imported in a single transaction — if the import fails partway, no rows are written. A `source,target,…` header row, lines starting with `#`, and rows missing a required column are skipped; a row with an unsupported language code is skipped with a warning.
 
 ## CRUD via CLI
 
@@ -238,7 +239,7 @@ Override the database path in config:
 
 `tl translate --file <path>` applies the glossary per leaf, exactly like single-string translation. The same `--glossary prefer|strict` flag governs both modes. A key missing a term is retried twice in prefer mode (keeping the best attempt) and up to `glossary.maxRetries` times in strict mode; if all strict retries fail on a key, the default behavior records the failure and falls back to the source value (pass `--strict` to abort the whole run instead). The [agreement repair](#agreement-repair) also runs per key, under the same conditions.
 
-In a typical file translation of N keys, glossary matching runs N times. Each match is fast (indexed SQLite query in-process), but for very large catalogs you may notice the cumulative cost. This is acceptable for v1; revisit if it becomes a bottleneck.
+The glossary entries for the language pair are read from SQLite once per file and matched against each key in memory.
 
 ## Term matching
 

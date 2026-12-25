@@ -52,7 +52,7 @@ Installs `tl` and keeps it up to date with `brew upgrade tl`.
 curl -fsSL https://raw.githubusercontent.com/its-magdy/translate-local/main/install.sh | sh
 ```
 
-Auto-detects your platform and architecture, installs to `~/.local/bin`, and patches your shell profile. No `sudo` required. The binary is verified against the release's `SHA256SUMS` before it is installed; on a mismatch (or if no SHA-256 tool is available) the script aborts without installing anything.
+Auto-detects your platform and architecture, installs to `~/.local/bin`, and patches your shell profile. No `sudo` required. The binary is verified against the release's `SHA256SUMS` before it is installed; on a mismatch (or if no SHA-256 tool is available) the script aborts without installing anything. To install elsewhere, end the command with `| TL_INSTALL=<dir> sh`; for a specific release, end it with `| sh -s -- --version X.Y.Z`.
 
 ### npm / bun
 
@@ -130,6 +130,14 @@ tl "hello world" --from en --to es
 tl translate "hello world" --from en --to es
 ```
 
+Without a text argument, `tl` translates piped stdin (pass at least one argument, since `tl` alone opens the TUI):
+
+```bash
+echo "good morning" | tl --to ar
+```
+
+Placeholders such as `{name}`, `{{count}}`, `%{name}` and `%s` come back as written; if the model can't keep them after 3 attempts, `tl` warns on stderr.
+
 The translation goes to **stdout**; timing and glossary coverage go to **stderr**, so `$(tl ...)` and pipes stay clean. Tokens stream live only when stdout is a terminal.
 
 #### Image translation
@@ -200,7 +208,7 @@ tl "good morning" --from en --to ar --json
 }
 ```
 
-`metadata` also carries `repaired`, `tagChecked` and `keptWord` when those passes ran — see [How terms are enforced](#how-terms-are-enforced).
+`metadata` also carries `repaired`, `tagChecked`, `keptWord` and `tagDrift` when those passes ran (see [How terms are enforced](#how-terms-are-enforced)), and `placeholderMismatch` when a placeholder was lost. The [CLI reference](docs/cli-reference.md#tl-translate-text) describes each field.
 
 #### Glossary mode
 
@@ -341,7 +349,7 @@ A glossary term is not just a prompt hint — `tl` checks the output and fixes w
 
 1. **Coverage check** — the target term (or one of its `--forms`) must appear in the output. Inflections count, so Arabic `الكتاب` covers `كتاب`.
 2. **Retries** — a missed term is retried with a reminder listing the missing terms; the last retry is code-switched, handing the model the target term inside the source sentence.
-3. **Tag repair** — the model usually echoes `<term>` tags. `tl` replaces the tagged word with the glossary term, keeping the model's own form when it is one (`hôtes`, `Bereitstellung`) and its sentence-initial capital. When the tag sits on a different word while the term is already elsewhere in the sentence, one extra model call decides whether to keep that word (`metadata.tagChecked`, `metadata.keptWord`).
+3. **Tag repair** — the model usually echoes `<term>` tags. `tl` replaces the tagged word with the glossary term, keeping the model's own form when it is one (`hôtes`, `Bereitstellung`) and its sentence-initial capital. When the tag sits on a different word while the term is already elsewhere in the sentence, one extra model call decides whether to keep that word (`metadata.tagChecked`, `metadata.keptWord`). When the tag covers several words next to the term and the term is missing, that call's answer is returned instead if it still has those words (`metadata.tagDrift`).
 4. **Deterministic fix-ups** — stray quotes around a term are dropped, French/Italian articles are elided (`le hôte` → `l'hôte`), the Arabic article is attached (`بالـ نشر` → `بالنشر`), and a full stop the model added to a source without one is removed (`Save changes` → `Enregistrer les modifications`).
 5. **Agreement repair** — when a term was forced into the output, one extra model call fixes gender/case agreement around it (`eine neue Zweig` → `einen neuen Zweig`). The repair is kept only if every term and placeholder survives (`metadata.repaired`).
 
@@ -385,8 +393,8 @@ Details and benchmark numbers: [docs/glossary-guide.md](docs/glossary-guide.md).
 
 | Variable | Description |
 |----------|-------------|
-| `TL_CONFIG` | Path to a custom config file |
 | `TL_ADAPTER` | `mock` runs the deterministic mock adapter (tests and smoke runs); anything else uses Ollama |
+| `NO_COLOR` | Set to any value to turn off colored output |
 
 **Exit codes:**
 

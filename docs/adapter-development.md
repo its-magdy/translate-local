@@ -49,6 +49,7 @@ That is all an adapter returns. The pipeline strips the glossary tags, computes
 coverage, counts retries and builds the `TranslationResult` that frontends and
 `--json` see (`glossaryCoverage`, `missingTerms`, `glossaryTerms`, and the
 `retries` / `repaired` / `tagChecked` / `keptWord` / `tagDrift` metadata).
+`TranslationSession.translate()` adds `placeholderMismatch`.
 
 ### Glossary retries (`glossaryReminder`)
 
@@ -91,7 +92,7 @@ buildNaturalPrompt(request: TranslationRequest): string
 
 Both return the agreement repair prompt (`buildRepairPrompt(request)`, also exported) when `request.repairTerms` is set.
 
-`buildNaturalPrompt` injects glossary terms as bullet points, adds a placeholder rule when the source holds file-mode sentinels (`__TLPH_N__`), and appends context snippets. Use it as a starting point for non-TranslateGemma adapters.
+`buildNaturalPrompt` injects glossary terms as bullet points, adds a placeholder rule when the source holds placeholder sentinels (`__TLPH_N__`, in text and file mode), and appends context snippets. Use it as a starting point for non-TranslateGemma adapters.
 
 ---
 
@@ -119,7 +120,7 @@ export function createAdapter(config: AdapterConfig): Adapter {
 }
 ```
 
-`mock` returns the deterministic `MockAdapter` (also available as `createMockAdapter()`); use it in tests so they don't need Ollama. `new MockAdapter({ ignoreGlossary: true })`, or `TL_MOCK_IGNORE_GLOSSARY=1` in the environment (read once at construction), makes it disregard every glossary tag so each attempt misses its terms: use that to test strict-mode failures. To add a new backend type, add a case to this switch. The `never` check makes the build fail until every `AdapterBackend` member is handled.
+`mock` returns the deterministic `MockAdapter` (also available as `createMockAdapter()`); use it in tests so they don't need Ollama. `new MockAdapter({ ignoreGlossary: true })`, or `TL_MOCK_IGNORE_GLOSSARY=1` in the environment (read once at construction), makes it disregard every glossary tag so each attempt misses its terms: use that to test strict-mode failures. To add a new backend type, add a case to this switch. The `never` check makes `bun run typecheck` fail until every `AdapterBackend` member is handled.
 
 ---
 
@@ -197,19 +198,19 @@ export function createAdapter(config: AdapterConfig): Adapter {
 
 ### 4. Make the backend selectable
 
-Registering the backend in the factory does not make it reachable from the CLI. Frontends build the adapter config with `toAdapterConfig(coreConfig, backend?)` from `@translate-local/core/config` (`packages/core/src/config.ts`), which maps the loaded config to an `AdapterConfig` and defaults `backend` to `"ollama"`. Today the only runtime switch is in `apps/cli/src/commands/translate.ts`: the `TL_ADAPTER` environment variable picks `mock`, and any other value (with a warning for unknown ones) falls back to `ollama`. The TUI always uses the default.
+Registering the backend in the factory does not make it reachable from the CLI. `TranslationSession` builds the adapter config with `toAdapterConfig(coreConfig, backend?)` from `@translate-local/core/config` (`packages/core/src/config.ts`), which maps the loaded config to an `AdapterConfig` and defaults `backend` to `"ollama"`. The CLI and the TUI both translate through that session, and its `resolveBackend()` (`packages/core/src/session.ts`) is the only runtime switch: the `TL_ADAPTER` environment variable picks `mock`, and any other value (with a warning for unknown ones) falls back to `ollama`.
 
 To expose your backend:
 
-- Pass it through `toAdapterConfig(config, "my-service")`, and have that function copy your new config fields (for example the API key) into the returned `AdapterConfig`.
-- Extend the `TL_ADAPTER` check in `apps/cli/src/commands/translate.ts` so `TL_ADAPTER=my-service` selects it and is no longer reported as unknown.
+- Have `toAdapterConfig()` copy your new config fields (for example the API key) into the returned `AdapterConfig`.
+- Extend `resolveBackend()` in `packages/core/src/session.ts` so `TL_ADAPTER=my-service` selects it and is no longer reported as unknown.
 
 ### 5. Write a test
 
 ```typescript
-// packages/adapters/src/my-service/index.test.ts
+// packages/adapters/src/__tests__/my-service.test.ts
 import { describe, it, expect } from "bun:test";
-import { MyServiceAdapter } from "./index";
+import { MyServiceAdapter } from "../my-service";
 
 describe("MyServiceAdapter", () => {
   it("returns a translated string", async () => {
