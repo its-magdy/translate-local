@@ -1,4 +1,5 @@
 import { describe, test, expect } from "bun:test";
+import { TlError } from "@translate-local/shared/errors";
 import { yamlFormat } from "../yaml";
 
 describe("yamlFormat.read", () => {
@@ -23,6 +24,20 @@ describe("yamlFormat.read", () => {
 describe("yamlFormat refusals", () => {
   test("refuses anchors", () => {
     expect(() => yamlFormat.open("shared: &s hello\nx: *s\n")).toThrow(/anchors|alias/i);
+  });
+
+  test.each([
+    ["alias", "shared: &s hello\nx: *s\n"],
+    ["scalar anchor", "shared: &s hello\n"],
+    ["map anchor", "shared: &s\n  k: hello\n"],
+    ["list anchor", "shared: &s\n  - hello\n"],
+  ])("the %s hint says to inline, not to switch --format (every format refuses the file)", (_name, src) => {
+    let err: unknown;
+    try { yamlFormat.open(src); } catch (e) { err = e; }
+    expect(err).toBeInstanceOf(TlError);
+    const { hint } = err as TlError;
+    expect(hint).toContain("remove the anchors");
+    expect(hint).not.toContain("--format");
   });
 
   test("refuses YAML 1.1 directive", () => {
