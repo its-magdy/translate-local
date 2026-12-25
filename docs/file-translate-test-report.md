@@ -273,6 +273,8 @@ TEST_INTEGRATION=1 bun run test
 TEST_ADAPTER=1 bun run test
 ```
 
+> Since 0.4.2 `TEST_INTEGRATION` has no effect: `bun run test` runs the integration tests too.
+
 For a quick end-to-end smoke:
 
 ```bash
