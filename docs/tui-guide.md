@@ -21,7 +21,7 @@ The TUI has two tabs; **Tab** cycles between them (it wraps, so pressing it twic
 
 ### Basic usage
 
-1. Press **Enter** (or click the left pane) to focus it, then type or paste your text
+1. Type or paste your text; the source pane has the focus when the TUI starts
 2. Press **Ctrl+T** to translate
 3. The translation appears in the right pane
 

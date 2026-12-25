@@ -1,0 +1,91 @@
+import { describe, it, expect, afterEach } from "bun:test";
+import { mkdtempSync, rmSync } from "fs";
+import { join } from "path";
+import { tmpdir } from "os";
+import { parseColor, type BoxRenderable, type SelectRenderable, type TextRenderable, type TextareaRenderable } from "@opentui/core";
+import { createTestRenderer } from "@opentui/core/testing";
+import { configSchema } from "@translate-local/core/config";
+import { TranslationSession } from "@translate-local/core/session";
+import { mountApp } from "../index";
+import { C } from "../theme";
+
+const cleanups: (() => Promise<void>)[] = [];
+afterEach(async () => {
+  for (const cleanup of cleanups.splice(0)) await cleanup();
+});
+
+/** The app on a test renderer, with the mock adapter and temp databases. */
+async function startApp({ sourceLang, terms = [], width = 120 }: { sourceLang?: string; terms?: string[]; width?: number } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "tl-tui-"));
+  const config = configSchema.parse({
+    glossary: { dbPath: join(dir, "glossary.db") },
+    context: { dbPath: join(dir, "context.db") },
+    defaults: { sourceLang },
+  });
+  const session = new TranslationSession(config, "mock");
+  const glossary = session.glossaryStore;
+  for (const term of terms) glossary.add({ sourceTerm: term, targetTerm: `${term}-fr`, sourceLang: "en", targetLang: "fr" });
+
+  const t = await createTestRenderer({ width, height: 24 });
+  cleanups.push(async () => {
+    await t.dispose();
+    // Windows can't delete a database that is still open.
+    await session.dispose();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  mountApp({ config, session, glossaryStore: glossary, renderer: t.renderer }, () => {});
+  await t.renderOnce();
+
+  const find = <T>(id: string) => t.renderer.root.findDescendantById(id) as T;
+  return {
+    ...t,
+    session,
+    glossary,
+    keys: t.mockInput,
+    sourceText: () => find<TextareaRenderable>("translate-source").plainText,
+    lang: (id: string) => find<SelectRenderable>(id).getSelectedOption()?.value,
+    terms: () => glossary.list().map((e) => e.sourceTerm),
+    statusDot: () => find<TextRenderable>("status-dot").fg,
+    /** The source term of the highlighted glossary row. */
+    highlighted: () => {
+      const rows = find<BoxRenderable>("glossary-list").getChildren() as BoxRenderable[];
+      const row = rows.find((r) => r.backgroundColor.equals(parseColor(C.selectionBg)));
+      return row && glossary.list().find((e) => `row-${e.id}` === row.id)?.sourceTerm;
+    },
+    click: async (id: string) => {
+      const { x, y } = find<BoxRenderable>(id);
+      await t.mockMouse.click(x + 1, y);
+      await t.renderOnce();
+    },
+  };
+}
+
+/** startApp() on the Glossary tab, with the first of `terms` highlighted. */
+async function startGlossary(options: Parameters<typeof startApp>[0] = {}) {
+  const app = await startApp(options);
+  app.keys.pressTab();
+  await app.renderOnce();
+  return app;
+}
+
+describe("startup", () => {
+  it("focuses the source pane, so typing works at once", async () => {
+    const app = await startApp();
+    await app.keys.typeText("hello");
+    expect(app.sourceText()).toBe("hello");
+  });
+
+  it("Tab still switches tabs and returns to the source pane", async () => {
+    const app = await startApp();
+    await app.keys.typeText("ab");
+    app.keys.pressTab();
+    await app.renderOnce();
+    expect(app.captureCharFrame()).toContain("SOURCE TERM");
+    app.keys.pressTab();
+    await app.renderOnce();
+    expect(app.captureCharFrame()).toContain("Ctrl+T translate");
+    expect(app.captureCharFrame()).not.toContain("SOURCE TERM");
+    await app.keys.typeText("c");
+    expect(app.sourceText()).toBe("abc");
+  });
+});

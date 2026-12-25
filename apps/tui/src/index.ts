@@ -51,6 +51,13 @@ export async function runTui(): Promise<void> {
   process.on("SIGINT", teardown);
   process.on("SIGTERM", teardown);
 
+  mountApp(state, teardown);
+}
+
+/** Draw the app on `state.renderer` and wire its keys. Tests call it with a test renderer. */
+export function mountApp(state: AppState, quit: () => void): void {
+  const { renderer } = state;
+
   // Root column
   const root = new BoxRenderable(renderer, {
     id: "root",
@@ -93,7 +100,6 @@ export async function runTui(): Promise<void> {
     wrapSelection: true,
   });
   headerBar.add(tabs);
-  tabs.focus();
 
   // Content area
   const content = new BoxRenderable(renderer, {
@@ -108,6 +114,7 @@ export async function runTui(): Promise<void> {
   const glossaryView = makeGlossaryView(state, content);
 
   glossaryView.container.visible = false;
+  translateView.focus();
 
   let activeIdx = 0;
   const views = [translateView, glossaryView];
@@ -124,7 +131,7 @@ export async function runTui(): Promise<void> {
 
   // Global keyboard
   renderer.keyInput.on("keypress", (key) => {
-    if (key.ctrl && (key.name === "c" || key.name === "q")) teardown();
+    if (key.ctrl && (key.name === "c" || key.name === "q")) quit();
     if (key.name === "tab" && !key.shift) {
       tabs.moveRight();
       tabs.selectCurrent();
