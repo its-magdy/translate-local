@@ -57,13 +57,13 @@ Removes the source and all its indexed data from the database. Any spelling of t
 
 ## How Snippets Feed Into Translation
 
-Single-string `tl translate` and file mode both call `ContextStore.retrieve(sourceText, context.maxSnippets, context.minRelevance)`, which:
+Single-string `tl translate`, the TUI and file mode all call `ContextStore.retrieve(sourceText, context.maxSnippets, context.minRelevance)`, which:
 
 1. Tokenizes the source text (see [Tokenization](#tokenization))
 2. Scores each indexed file by its [relevance](#relevance-score) to those tokens, a number from 0 to 1
 3. Drops files scoring below `minRelevance`, then returns the best `maxSnippets`
 
-The retrieved snippets are passed to the adapter as `contextSnippets` in `TranslationRequest`. (The TUI doesn't use context sources.)
+The retrieved snippets are passed to the adapter as `contextSnippets` in `TranslationRequest`.
 
 ## Relevance score
 
@@ -143,7 +143,7 @@ The tokenizer is Unicode-aware (see [Tokenization](#tokenization)), so Arabic, C
 - Indexing is synchronous and happens in a single transaction per source
 - Large corpora (thousands of files) take a few seconds on first `add` or `index`
 - Only each file's top 300–1,000 terms are stored, and a term lookup is a primary-key seek (see [Index size](#index-size))
-- The context database (`~/.config/tl/context.db`) grows with your corpus; delete and re-add sources to reclaim space
+- The context database (`~/.config/tl/context.db`) grows with your corpus. Removing a source frees its space for reuse but doesn't shrink the file; to reclaim disk space, delete the file and add your sources again
 
 ### Index size
 

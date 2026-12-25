@@ -35,7 +35,7 @@ When `--out` is omitted, `tl` infers the output path by replacing a locale token
 | `<file>.<lang>.<ext>` | `messages.en.yaml` | `messages.ar.yaml` |
 | `<parent>/<lang>/<file>` | `locales/en/common.json` | `locales/ar/common.json` |
 
-When `--from` is `auto` (default), any BCP-47-shaped token in the filename (e.g. `en`, `de`, `zh-CN`) is treated as the source locale. When `--from` is explicit, only that exact code is matched.
+When `--from` is `auto` (default), any supported language code in the filename (e.g. `en`, `de`, `zh-CN`) is treated as the source locale. When `--from` is explicit, only that exact code is matched.
 
 If no token can be detected, `tl` errors with `INVALID_INPUT` and asks you to pass `--out`.
 
@@ -198,7 +198,7 @@ The target's categories come from `Intl.PluralRules(<target>).resolvedOptions().
 
 `tl` extracts placeholders from each source value, replaces them with ASCII sentinel tokens (`__TLPH_0__`, `__TLPH_1__`, …) before sending to the model, and restores them after. Each sentinel is also injected as a synthetic glossary hit, which wraps it in the `<term translation="X">` mechanism the underlying model is well-trained to preserve. The translated output is then re-scanned for placeholders and validated against the source via multiset equality.
 
-If validation fails (the model dropped or altered a placeholder), the orchestrator retries up to **10 times** with the same input. Translation models are non-deterministic and a different sample very often succeeds; with a per-attempt success rate of ~50% on the hardest cases, 10 retries gives an effective success rate of ~99.9%. If all retries fail, the source value is written to the target as a fallback and the key is recorded in the failed list (and retried by the next run). The whole run then exits with code `2` so CI catches it. Pass `--strict` to switch to abort-on-first-failure.
+If validation fails (the model dropped or altered a placeholder), the orchestrator retries with the same input, up to **10 attempts** in all. Translation models are non-deterministic and a different sample very often succeeds; with a per-attempt success rate of ~50% on the hardest cases, 10 attempts give an effective success rate of ~99.9%. If they all fail, the source value is written to the target as a fallback and the key is recorded in the failed list (and retried by the next run). The whole run then exits with code `2` so CI catches it. Pass `--strict` to switch to abort-on-first-failure.
 
 The prompt also includes few-shot examples showing the model how source-with-sentinels should round-trip to target-with-sentinels-preserved across multiple languages. This is the primary lever for placeholder fidelity; the retries only catch residual sampling noise.
 
