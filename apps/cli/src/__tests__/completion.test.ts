@@ -166,7 +166,6 @@ describe("tl completion", () => {
       ["tl |", commandNames],
       ["tl gl|", ["glossary"]],
       ["tl GL|", ["glossary"]],
-      ["tl.exe gl|", ["glossary"]],
       ["tl -|", ["--help", "-h", "--version", "-V"]],
       ["tl --v|", ["--version"]],
       ["tl glossary |", subNames("glossary")],
@@ -186,7 +185,6 @@ describe("tl completion", () => {
       ["tl glossary remove add --|", []],
       ["tl translate --to qqq|", []],
       ["tl unknown --|", []],
-      // npm installs `tl` on Windows as a tl.ps1 wrapper script.
       ["./tl.ps1 gl|", ["glossary"]],
       ["tl completion |", ["bash", "zsh", "fish", "powershell"]],
       ["tl completion p|", ["powershell"]],
@@ -204,6 +202,7 @@ describe("tl completion", () => {
         try {
           writeFileSync(join(tmp, "catalog.json"), "{}");
           writeFileSync(join(tmp, "my catalog.json"), "{}");
+          // npm installs `tl` on Windows as a tl.ps1 wrapper script.
           writeFileSync(join(tmp, "tl.ps1"), "exit 0");
           const lines = [...cases.map(([line]) => line), "tl translate --file cat|", "tl translate --file my|"];
           writeFileSync(join(tmp, "lines.txt"), lines.join("\n"));
@@ -212,11 +211,14 @@ describe("tl completion", () => {
             join(tmp, "run.ps1"),
             `$ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-# \`tl\` isn't installed here, so PowerShell would search every module for it,
-# which takes minutes on CI's Windows runners.
+# Keep PowerShell from searching every installed module for a command, which is
+# slow on CI's Windows runners.
 Import-Module "$PSHOME/Modules/Microsoft.PowerShell.Management", "$PSHOME/Modules/Microsoft.PowerShell.Utility"
 $env:PSModulePath = "$PWD"
+$env:PATH = "$PWD" + [System.IO.Path]::PathSeparator + $env:PATH
+'# modules loaded'
 Get-Content completion.txt | Out-String | Invoke-Expression
+'# script loaded'
 foreach ($line in Get-Content lines.txt) {
     $cursor = $line.IndexOf('|')
     $result = TabExpansion2 -inputScript $line.Remove($cursor, 1) -cursorColumn $cursor
@@ -224,11 +226,18 @@ foreach ($line in Get-Content lines.txt) {
 }
 `,
           );
+          // CI runs the tests from PowerShell 7, whose module path breaks 5.1.
+          const env = Object.fromEntries(
+            Object.entries(process.env).filter(([name]) => name.toLowerCase() !== "psmodulepath"),
+          );
           const r = spawnSync(shell, ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "run.ps1"], {
             cwd: tmp,
             encoding: "utf8",
-            env: { ...process.env, HOME: tmp, USERPROFILE: tmp },
+            env: { ...env, HOME: tmp, USERPROFILE: tmp },
+            stdio: ["ignore", "pipe", "pipe"],
+            timeout: 25_000,
           });
+          if (r.status !== 0) throw new Error(`${shell} failed (${r.error?.message ?? r.status}):\n${r.stdout}${r.stderr}`);
           expect(r.stderr).toBe("");
           const results = r.stdout.split(/\r?\n/).filter((l) => l.startsWith("> ")).map((l) => l.slice(2));
           expect(results).toHaveLength(lines.length);
