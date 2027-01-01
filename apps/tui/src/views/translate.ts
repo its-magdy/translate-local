@@ -8,7 +8,7 @@ import {
 import { readImageBase64 } from "@translate-local/core/session";
 import { TlError } from "@translate-local/shared/errors";
 import { IMAGE_EXT_RE, IMAGE_EXT_PATTERN } from "@translate-local/shared/constants";
-import { isRtlLang, hasRtlChars } from "@translate-local/shared/utils/language";
+import { isRtlLang, hasRtlChars, isSupported } from "@translate-local/shared/utils/language";
 import type { AppState } from "../index";
 import { makeLangPicker, destroyById } from "./widgets";
 import { C } from "../theme";
@@ -278,8 +278,13 @@ export function makeTranslateView(state: AppState, parent: BoxRenderable): View 
     const sourceLang = fromPicker.getValue();
     const targetLang = toPicker.getValue();
 
-
     updateOutput("");
+
+    for (const [side, lang] of [["source", sourceLang], ["target", targetLang]]) {
+      if (isSupported(lang) || (side === "source" && lang === "auto")) continue;
+      showError(new TlError("INVALID_LANGUAGE", `Unsupported ${side} language: "${lang}"`, `Pick another one in the selector above, or fix defaults.${side}Lang in config.jsonc`));
+      return;
+    }
 
     (async () => {
       let imageBase64: string | undefined;

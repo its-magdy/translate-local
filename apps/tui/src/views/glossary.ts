@@ -3,10 +3,11 @@ import {
   TextRenderable,
   InputRenderable,
   InputRenderableEvents,
+  SelectRenderableEvents,
   type CliRenderer,
 } from "@opentui/core";
 import type { GlossaryEntry } from "@translate-local/shared/types";
-import { isRtlLang, hasRtlChars } from "@translate-local/shared/utils/language";
+import { isRtlLang, hasRtlChars, isSupported } from "@translate-local/shared/utils/language";
 import type { AppState } from "../index";
 import type { View } from "./translate";
 import { makeLangPicker, destroyById } from "./widgets";
@@ -83,7 +84,18 @@ export function makeGlossaryView(state: AppState, parent: BoxRenderable): View {
   langRow.add(new TextRenderable(renderer, { id: "to-label-g", content: "TO ", fg: C.textMuted }));
   const toPicker = makeLangPicker(renderer, "g-to-picker", config.defaults?.targetLang ?? "ar", false);
   langRow.add(toPicker.renderable);
-  langRow.add(new TextRenderable(renderer, { id: "add-hint", content: "  [Enter] + Add", fg: C.accent }));
+  const addHint = new TextRenderable(renderer, { id: "add-hint", content: "" });
+  langRow.add(addHint);
+
+  // A picker holds an unsupported code from the config until a language is picked.
+  const langsSupported = () => isSupported(fromPicker.getValue()) && isSupported(toPicker.getValue());
+  function updateAddHint() {
+    const ok = langsSupported();
+    addHint.content = ok ? "  [Enter] + Add" : "  Pick a language first";
+    addHint.fg = ok ? C.accent : C.red;
+  }
+  updateAddHint();
+  for (const picker of [fromPicker, toPicker]) picker.renderable.on(SelectRenderableEvents.SELECTION_CHANGED, updateAddHint);
 
   // Footer
   const footer = new BoxRenderable(renderer, { id: "glossary-footer", flexDirection: "row", height: 1, width: "100%" });
@@ -195,7 +207,7 @@ export function makeGlossaryView(state: AppState, parent: BoxRenderable): View {
     const tgt = tgtInput.value.trim();
     const from = fromPicker.getValue();
     const to = toPicker.getValue();
-    if (!src || !tgt) return;
+    if (!src || !tgt || !langsSupported()) return;
 
     glossaryStore.add({ sourceTerm: src, targetTerm: tgt, sourceLang: from, targetLang: to });
     srcInput.value = "";

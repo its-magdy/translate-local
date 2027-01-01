@@ -16,12 +16,12 @@ afterEach(async () => {
 });
 
 /** The app on a test renderer, with the mock adapter and temp databases. */
-async function startApp({ sourceLang, terms = [], width = 120 }: { sourceLang?: string; terms?: string[]; width?: number } = {}) {
+async function startApp({ sourceLang, targetLang, terms = [], width = 120 }: { sourceLang?: string; targetLang?: string; terms?: string[]; width?: number } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "tl-tui-"));
   const config = configSchema.parse({
     glossary: { dbPath: join(dir, "glossary.db") },
     context: { dbPath: join(dir, "context.db") },
-    defaults: { sourceLang },
+    defaults: { sourceLang, targetLang },
   });
   const session = new TranslationSession(config, "mock");
   const glossary = session.glossaryStore;
@@ -244,5 +244,71 @@ describe("translate status line", () => {
     expect(frame).toContain("● Ollama returned HTTP 404: <p> not found </p>");
     expect(frame.replace(/\s+/g, " ")).toContain("… — Check that the model is available: ollama list");
     expect(frame).toMatch(/^┌─ SOURCE .*\n│hello .*\n(│.*\n)*└.*\n Ctrl\+T translate/m);
+  });
+});
+
+describe("default languages the selectors don't list", () => {
+  const addEntry = async (app: Awaited<ReturnType<typeof startApp>>) => {
+    await app.click("g-src-input");
+    await app.keys.typeText("house");
+    await app.click("g-tgt-input");
+    await app.keys.typeText("Haus");
+    app.keys.pressEnter();
+    await app.renderOnce();
+  };
+
+  it.each([
+    [{ sourceLang: "eng" }, "source", "eng"],
+    [{ targetLang: "arabic" }, "target", "arabic"],
+    [{ targetLang: "auto" }, "target", "auto"],
+  ])("with defaults %p, Ctrl+T reports the code and translates nothing", async (defaults, side, code) => {
+    const app = await startApp({ ...defaults, width: 80 });
+    let calls = 0;
+    const translate = app.session.adapter.translate.bind(app.session.adapter);
+    app.session.adapter.translate = (request) => (calls++, translate(request));
+    expect(app.captureCharFrame()).toContain(`Unsupported: ${code}`);
+    await app.keys.typeText("hello");
+    await app.pressTranslate("config.jsonc");
+    const shown = app.captureCharFrame().replace(/\s+/g, " ");
+    expect(shown).toContain(`● Unsupported ${side} language: "${code}" — Pick another one in the selector above, or fix defaults.${side}Lang in config.jsonc`);
+    expect(calls).toBe(0);
+
+    await app.click(`translate-${side === "source" ? "from" : "to"}-select`);
+    app.keys.pressArrow("down");
+    await app.click("translate-source");
+    await app.pressTranslate("ms");
+    expect(app.captureCharFrame()).not.toContain("Unsupported");
+    expect(calls).toBe(1);
+  });
+
+  it.each([
+    [{ sourceLang: "eng" }, "g-from-picker", { sourceLang: "af", targetLang: "ar" }],
+    [{ targetLang: "arabic" }, "g-to-picker", { sourceLang: "en", targetLang: "af" }],
+  ])("with defaults %p, a glossary entry is saved only after a language is picked", async (defaults, picker, saved) => {
+    const app = await startGlossary({ ...defaults, width: 80 });
+    expect(app.captureCharFrame()).toContain("Unsupported: ");
+    expect(app.captureCharFrame()).toContain("Pick a language first");
+    await addEntry(app);
+    expect(app.terms()).toEqual([]);
+
+    await app.click(picker);
+    app.keys.pressArrow("down");
+    await app.renderOnce();
+    expect(app.captureCharFrame()).toContain("[Enter] + Add");
+    // The text typed before is still in the form.
+    await app.click("g-tgt-input");
+    app.keys.pressEnter();
+    expect(app.glossary.list()).toMatchObject([{ sourceTerm: "house", targetTerm: "Haus", ...saved }]);
+  });
+
+  it.each([
+    ["EN", "en"],
+    ["zh-TW", "zh-tw"],
+    ["pt-BR", "pt-BR"],
+  ])("accepts %s, which the CLI supports, as %s", async (code, expected) => {
+    const app = await startGlossary({ sourceLang: code, targetLang: code });
+    for (const id of ["translate-from-select", "translate-to-select", "g-from-picker", "g-to-picker"]) expect(app.lang(id)).toBe(expected);
+    await addEntry(app);
+    expect(app.glossary.list()).toMatchObject([{ sourceLang: expected, targetLang: expected }]);
   });
 });

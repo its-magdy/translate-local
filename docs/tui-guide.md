@@ -27,6 +27,8 @@ The TUI has two tabs; **Tab** cycles between them (it wraps, so pressing it twic
 
 Language selectors at the top control the source and target languages. They start at `defaults.sourceLang` (auto-detect unless you change it) and `defaults.targetLang` (Arabic) from your config. Click one, then press **Up/Down** to change it, and click the source pane again before you press **Ctrl+T**.
 
+If a default in your config isn't a supported language code, its selector shows `Unsupported:` and the code. **Ctrl+T** then reports it instead of translating, until you pick another language or fix the config.
+
 The status bar at the bottom shows translation progress, then the duration (plus glossary coverage when a glossary term matched) after each translation, or the error and its hint when one fails; a long error wraps over several lines so you can read all of it. An amber dot with "Placeholders: not all kept" means the translation lost or changed a placeholder such as `{name}` or `%s`, so check it before you use it.
 
 Pressing **Ctrl+T** again while a translation is running cancels it (the model stops generating) and starts a new one.
@@ -59,7 +61,7 @@ View, add, and delete glossary entries.
 
 ### Adding an entry
 
-1. Set the source and target languages: click a selector, then press **Up/Down**. They start at `defaults.sourceLang` and `defaults.targetLang`; the source selector has no auto-detect, so with the default `auto` it starts on English
+1. Set the source and target languages: click a selector, then press **Up/Down**. They start at `defaults.sourceLang` and `defaults.targetLang`; the source selector has no auto-detect, so with the default `auto` it starts on English. While a selector shows `Unsupported:`, nothing is saved until you pick a language
 2. Type the source term in the left input. It has the focus when you open the tab; click it if you changed a language
 3. Click the right input and type the target translation (**Tab** switches tabs, not fields)
 4. Press **Enter** in the target input to save
