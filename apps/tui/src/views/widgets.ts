@@ -1,16 +1,15 @@
 import { SelectRenderable, type CliRenderer, type Renderable } from "@opentui/core";
 import { LANG_NAMES } from "@translate-local/shared/constants";
+import { isSupported, normalizeLang } from "@translate-local/shared/utils/language";
 
 const PICKER_LANGUAGES = [
   { code: "auto", name: "Auto-detect" },
   ...Object.entries(LANG_NAMES).map(([code, name]) => ({ code, name })),
 ];
 
-const LANG_OPTIONS_WITH_AUTO = PICKER_LANGUAGES.map(l => ({
-  name: `${l.code.padEnd(6)} ${l.name}`,
-  description: "",
-  value: l.code,
-}));
+const langOption = (code: string, name: string) => ({ name: `${code.padEnd(6)} ${name}`, description: "", value: code });
+
+const LANG_OPTIONS_WITH_AUTO = PICKER_LANGUAGES.map(l => langOption(l.code, l.name));
 
 // "auto" is always index 0 by construction.
 const LANG_OPTIONS_NO_AUTO = LANG_OPTIONS_WITH_AUTO.slice(1);
@@ -29,15 +28,29 @@ export interface LangPicker {
   getValue(): string;
 }
 
+/**
+ * A language selector that starts on `defaultCode`, which comes from the config.
+ * A code that isn't in the list gets an option of its own instead of silently
+ * becoming another language: a regional tag such as "pt-BR" works as it does in
+ * the CLI, and an unsupported code is shown as such. getValue() returns that
+ * code until the user picks a language, so check it with isSupported().
+ */
 export function makeLangPicker(
   renderer: CliRenderer,
   id: string,
   defaultCode: string,
   includeAuto: boolean,
 ): LangPicker {
-  const options = includeAuto ? LANG_OPTIONS_WITH_AUTO : LANG_OPTIONS_NO_AUTO;
-  const idx = options.findIndex(o => o.value === defaultCode);
-  const initialIndex = idx >= 0 ? idx : 0;
+  let options = includeAuto ? LANG_OPTIONS_WITH_AUTO : LANG_OPTIONS_NO_AUTO;
+  const code = normalizeLang(defaultCode);
+  let initialIndex = options.findIndex(o => o.value === code);
+  if (initialIndex < 0) {
+    const unlisted = isSupported(defaultCode)
+      ? langOption(defaultCode, LANG_NAMES[code.split("-")[0]])
+      : { name: `Unsupported: ${defaultCode}`, description: "", value: defaultCode };
+    options = [unlisted, ...options];
+    initialIndex = 0;
+  }
   const renderable = new SelectRenderable(renderer, {
     id,
     width: 22,

@@ -6,6 +6,7 @@ import { parseColor, type BoxRenderable, type SelectRenderable, type TextRendera
 import { createTestRenderer } from "@opentui/core/testing";
 import { configSchema } from "@translate-local/core/config";
 import { TranslationSession } from "@translate-local/core/session";
+import { TlError } from "@translate-local/shared/errors";
 import { mountApp } from "../index";
 import { C } from "../theme";
 
@@ -15,19 +16,19 @@ afterEach(async () => {
 });
 
 /** The app on a test renderer, with the mock adapter and temp databases. */
-async function startApp({ sourceLang, terms = [], arabic = {}, width = 120 }: { sourceLang?: string; terms?: string[]; arabic?: Record<string, string>; width?: number } = {}) {
+async function startApp({ sourceLang, targetLang, terms = [], arabic = {}, width = 120, height = 24 }: { sourceLang?: string; targetLang?: string; terms?: string[]; arabic?: Record<string, string>; width?: number; height?: number } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "tl-tui-"));
   const config = configSchema.parse({
     glossary: { dbPath: join(dir, "glossary.db") },
     context: { dbPath: join(dir, "context.db") },
-    defaults: { sourceLang },
+    defaults: { sourceLang, targetLang },
   });
   const session = new TranslationSession(config, "mock");
   const glossary = session.glossaryStore;
   for (const term of terms) glossary.add({ sourceTerm: term, targetTerm: `${term}-fr`, sourceLang: "en", targetLang: "fr" });
   for (const [sourceTerm, targetTerm] of Object.entries(arabic)) glossary.add({ sourceTerm, targetTerm, sourceLang: "en", targetLang: "ar" });
 
-  const t = await createTestRenderer({ width, height: 24 });
+  const t = await createTestRenderer({ width, height });
   cleanups.push(async () => {
     await t.dispose();
     // Windows can't delete a database that is still open.
@@ -37,12 +38,26 @@ async function startApp({ sourceLang, terms = [], arabic = {}, width = 120 }: { 
   mountApp({ config, session, glossaryStore: glossary, renderer: t.renderer }, () => {});
   await t.renderOnce();
 
+  const settle = async () => {
+    for (let i = 0; i < 3; i++) await t.renderOnce();
+  };
   const find = <T>(id: string) => t.renderer.root.findDescendantById(id) as T;
   return {
     ...t,
     session,
     glossary,
     keys: t.mockInput,
+    /** Press Ctrl+T and wait until `text` is on the screen. */
+    pressTranslate: async (text: string) => {
+      t.mockInput.pressKey("t", { ctrl: true });
+      for (let i = 0; i < 100 && !t.captureCharFrame().includes(text); i++) {
+        await Bun.sleep(10);
+        await t.renderOnce();
+      }
+      // The error area takes the height of its message one frame after it shows.
+      await settle();
+    },
+    settle,
     sourceText: () => find<TextareaRenderable>("translate-source").plainText,
     lang: (id: string) => find<SelectRenderable>(id).getSelectedOption()?.value,
     terms: () => glossary.list().map((e) => e.sourceTerm),
@@ -221,11 +236,7 @@ describe("translate status line", () => {
     // A matched term, so the line has coverage to show ("ar" is the default target).
     app.glossary.add({ sourceTerm: "Hi", targetTerm: "Salut", sourceLang: "en", targetLang: "ar" });
     await app.keys.typeText("Hi {name}");
-    app.keys.pressKey("t", { ctrl: true });
-    for (let i = 0; i < 100 && !app.captureCharFrame().includes("Coverage"); i++) {
-      await Bun.sleep(10);
-      await app.renderOnce();
-    }
+    await app.pressTranslate("Coverage");
     const line = app.captureCharFrame().split("\n").find((l) => l.includes("●")) ?? "";
     return { line, dot: app.statusDot() };
   }
@@ -241,5 +252,139 @@ describe("translate status line", () => {
     expect(line).toMatch(/● Coverage 100%  ·  \d+ms/);
     expect(line).not.toContain("Placeholders");
     expect(dot.equals(parseColor(C.accent))).toBe(true);
+  });
+
+  it.each([80, 120])("shows a whole error and its hint at %d columns, then one line again", async (width) => {
+    const app = await startApp({ sourceLang: "en", width });
+    const adapter = app.session.adapter.translate;
+    app.session.adapter.translate = async () => {
+      throw new TlError("ADAPTER_UNAVAILABLE", "Ollama is not reachable at http://127.0.0.1:1", "Ensure Ollama is running: ollama serve. Then press the translate shortcut again to retry the same text.");
+    };
+    await app.keys.typeText("hello");
+    await app.pressTranslate("retry the same text.");
+    const shown = app.captureCharFrame().replace(/\s+/g, " ");
+    expect(shown).toContain("Ctrl+T translate · Tab switch · Ctrl+Q quit● Error Ollama is not reachable at http://127.0.0.1:1 Ensure Ollama is running: ollama serve. Then press the translate shortcut again to retry the same text.");
+    expect(app.statusDot().equals(parseColor(C.red))).toBe(true);
+
+    app.session.adapter.translate = adapter;
+    await app.pressTranslate("ms");
+    expect(app.captureCharFrame()).not.toContain("Ollama");
+    expect(app.captureCharFrame()).toMatch(/Ctrl\+Q quit *● \d+ms/);
+  });
+
+  it.each([
+    ["an HTML page", `Ollama returned HTTP 404: ${"<p>\n  not found\n</p>\n".repeat(50)}END.png`],
+    ["a long path", `Image not found: /${"directory/".repeat(60)}END.png`],
+    ["wide characters", `${"界".repeat(400)}END.png`],
+  ])("scrolls a message that holds %s, with the panes and the hint still on an 80x16 screen", async (_, message) => {
+    const app = await startApp({ sourceLang: "en", width: 80, height: 16 });
+    app.session.adapter.translate = async () => {
+      throw new TlError("TRANSLATION_FAILED", message, "Check that the model is available: ollama list");
+    };
+    await app.keys.typeText("hello");
+    await app.pressTranslate("ollama list");
+    const layout = /^┌─ SOURCE .*\n│hello .*\n(│.*\n)*└.*\n Ctrl\+T translate.*● Error *\n(.*\n){5}Check that the model is available: ollama list/m;
+    expect(app.captureCharFrame()).toMatch(layout);
+    expect(app.captureCharFrame()).toContain(message.slice(0, 15));
+    expect(app.captureCharFrame()).not.toContain("END.png");
+    for (let i = 0; i < 300; i++) await app.mockMouse.scroll(5, 11, "down");
+    await app.renderOnce();
+    expect(app.captureCharFrame()).toMatch(layout);
+    expect(app.captureCharFrame()).toContain("END.png");
+  });
+
+  it("keeps every character of a message that wraps inside a word", async () => {
+    const app = await startApp({ sourceLang: "en", width: 80 });
+    // An odd offset, so the line breaks fall inside the emoji's surrogate pairs.
+    const message = `Image not found: /tmp/x${"😀".repeat(70)}/two  spaces.png ${"y".repeat(70)}  ${"z".repeat(90)}  end`;
+    app.session.adapter.translate = async () => {
+      throw new TlError("IMAGE_NOT_FOUND", message, "The hint");
+    };
+    await app.keys.typeText("hello");
+    await app.pressTranslate("The hint");
+    const frame = app.captureCharFrame();
+    expect(frame.match(/😀/g)).toHaveLength(70);
+    expect(frame).toContain("/two  spaces.png");
+    const shown = frame.slice(frame.indexOf("Image not found"), frame.indexOf("The hint"));
+    expect(shown.replace(/\s/g, "")).toBe(message.replace(/\s/g, ""));
+  });
+
+  it("wraps the error again when the terminal is resized", async () => {
+    const app = await startApp({ sourceLang: "en", width: 120 });
+    app.session.adapter.translate = async () => {
+      throw new TlError("TRANSLATION_FAILED", `${"word ".repeat(20)}end`, "The hint");
+    };
+    await app.keys.typeText("hello");
+    await app.pressTranslate("The hint");
+    expect(app.captureCharFrame()).toMatch(/word end *\nThe hint/);
+    app.resize(80, 24);
+    await app.settle();
+    expect(app.captureCharFrame()).toMatch(/● Error *\n(word )+ *\n(word )+end *\nThe hint/);
+  });
+});
+
+describe("default languages the selectors don't list", () => {
+  const addEntry = async (app: Awaited<ReturnType<typeof startApp>>) => {
+    await app.click("g-src-input");
+    await app.keys.typeText("house");
+    await app.click("g-tgt-input");
+    await app.keys.typeText("Haus");
+    app.keys.pressEnter();
+    await app.renderOnce();
+  };
+
+  it.each([
+    [{ sourceLang: "eng" }, "source", "eng"],
+    [{ targetLang: "arabic" }, "target", "arabic"],
+    [{ targetLang: "auto" }, "target", "auto"],
+  ])("with defaults %p, Ctrl+T reports the code and translates nothing", async (defaults, side, code) => {
+    const app = await startApp({ ...defaults, width: 80 });
+    let calls = 0;
+    const translate = app.session.adapter.translate.bind(app.session.adapter);
+    app.session.adapter.translate = (request) => (calls++, translate(request));
+    expect(app.captureCharFrame()).toContain(`Unsupported: ${code}`);
+    await app.keys.typeText("hello");
+    await app.pressTranslate("config.jsonc");
+    const shown = app.captureCharFrame().replace(/\s+/g, " ");
+    expect(shown).toContain(`● Error Unsupported ${side} language: "${code}" Pick another one above, or fix defaults.${side}Lang in config.jsonc`);
+    expect(calls).toBe(0);
+
+    await app.click(`translate-${side === "source" ? "from" : "to"}-select`);
+    app.keys.pressArrow("down");
+    await app.click("translate-source");
+    await app.pressTranslate("ms");
+    expect(app.captureCharFrame()).not.toContain("Unsupported");
+    expect(calls).toBe(1);
+  });
+
+  it.each([
+    [{ sourceLang: "eng" }, "g-from-picker", { sourceLang: "af", targetLang: "ar" }],
+    [{ targetLang: "arabic" }, "g-to-picker", { sourceLang: "en", targetLang: "af" }],
+  ])("with defaults %p, a glossary entry is saved only after a language is picked", async (defaults, picker, saved) => {
+    const app = await startGlossary({ ...defaults, width: 80 });
+    expect(app.captureCharFrame()).toContain("Unsupported: ");
+    expect(app.captureCharFrame()).toContain("Pick a language first");
+    await addEntry(app);
+    expect(app.terms()).toEqual([]);
+
+    await app.click(picker);
+    app.keys.pressArrow("down");
+    await app.renderOnce();
+    expect(app.captureCharFrame()).toContain("[Enter] + Add");
+    // The text typed before is still in the form.
+    await app.click("g-tgt-input");
+    app.keys.pressEnter();
+    expect(app.glossary.list()).toMatchObject([{ sourceTerm: "house", targetTerm: "Haus", ...saved }]);
+  });
+
+  it.each([
+    ["EN", "en"],
+    ["zh-TW", "zh-tw"],
+    ["pt-BR", "pt-BR"],
+  ])("accepts %s, which the CLI supports, as %s", async (code, expected) => {
+    const app = await startGlossary({ sourceLang: code, targetLang: code });
+    for (const id of ["translate-from-select", "translate-to-select", "g-from-picker", "g-to-picker"]) expect(app.lang(id)).toBe(expected);
+    await addEntry(app);
+    expect(app.glossary.list()).toMatchObject([{ sourceLang: expected, targetLang: expected }]);
   });
 });

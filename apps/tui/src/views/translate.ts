@@ -8,7 +8,7 @@ import {
 import { readImageBase64 } from "@translate-local/core/session";
 import { TlError } from "@translate-local/shared/errors";
 import { IMAGE_EXT_RE, IMAGE_EXT_PATTERN } from "@translate-local/shared/constants";
-import { isRtlLang, hasRtlChars } from "@translate-local/shared/utils/language";
+import { isRtlLang, hasRtlChars, isSupported } from "@translate-local/shared/utils/language";
 import type { AppState } from "../index";
 import { makeLangPicker, destroyById } from "./widgets";
 import { C } from "../theme";
@@ -142,9 +142,28 @@ export function makeTranslateView(state: AppState, parent: BoxRenderable): View 
   });
   statusContainer.add(shortcuts);
 
+  // An error gets its own lines under the status line: the message scrolls when
+  // it is long (it can hold a whole HTTP response), and the hint always shows.
+  const errorBox = new BoxRenderable(renderer, { id: "translate-error", flexDirection: "column", flexShrink: 0, width: "100%", visible: false });
+  container.add(errorBox);
+  const errorScroll = new ScrollBoxRenderable(renderer, { id: "error-scroll", width: "100%", flexGrow: 0, flexShrink: 0, height: 1, scrollY: true, scrollX: false });
+  errorBox.add(errorScroll);
+  const errorMessage = new TextRenderable(renderer, { id: "error-message", content: "", fg: C.red, width: "100%" });
+  errorScroll.content.add(errorMessage);
+  const errorHint = new TextRenderable(renderer, { id: "error-hint", content: "", fg: C.textSecondary, width: "100%" });
+  errorBox.add(errorHint);
+
+  // A ScrollBox doesn't shrink to its content, so once a frame has wrapped the
+  // message, give it that height, up to a third of the screen so the panes stay.
+  renderer.on("frame", () => {
+    const rows = Math.max(1, Math.min(errorMessage.height, Math.floor(renderer.height / 3)));
+    if (errorBox.visible && errorScroll.height !== rows) errorScroll.height = rows;
+  });
+
   // flexShrink 0 keeps the whole status on a narrow terminal, cutting the
   // shortcuts instead.
   function updateStatus(dotColor: string, text: string, flexShrink = 1) {
+    errorBox.visible = false;
     destroyById(statusContainer, "status-dot");
     destroyById(statusContainer, "status-text");
     statusContainer.add(new TextRenderable(renderer, { id: "status-dot", content: `● `, fg: dotColor, flexShrink }));
@@ -236,7 +255,11 @@ export function makeTranslateView(state: AppState, parent: BoxRenderable): View 
   let activeAbort: AbortController | null = null;
 
   function showError(err: unknown) {
-    updateStatus(C.red, err instanceof TlError ? `${err.message} — ${err.hint}` : `Error: ${String(err)}`);
+    updateStatus(C.red, "Error");
+    errorMessage.content = (err instanceof TlError ? err.message : String(err)).trim();
+    errorHint.content = err instanceof TlError ? err.hint : "";
+    errorScroll.scrollTop = 0;
+    errorBox.visible = true;
   }
 
   // Read an image file to base64. On failure, set the error status (unless the
@@ -265,8 +288,13 @@ export function makeTranslateView(state: AppState, parent: BoxRenderable): View 
     const sourceLang = fromPicker.getValue();
     const targetLang = toPicker.getValue();
 
-
     updateOutput("");
+
+    for (const [side, lang] of [["source", sourceLang], ["target", targetLang]]) {
+      if (isSupported(lang) || (side === "source" && lang === "auto")) continue;
+      showError(new TlError("INVALID_LANGUAGE", `Unsupported ${side} language: "${lang}"`, `Pick another one above, or fix defaults.${side}Lang in config.jsonc`));
+      return;
+    }
 
     (async () => {
       let imageBase64: string | undefined;
