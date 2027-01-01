@@ -64,7 +64,7 @@ View, add, and delete glossary entries.
 3. Click the right input and type the target translation (**Tab** switches tabs, not fields)
 4. Press **Enter** in the target input to save. The form empties and the focus returns to the source input, ready for the next term
 
-Right-to-left terms are listed in their stored order, like the output of the Translate tab: the terminal's own BiDi support puts them in reading order.
+Right-to-left terms are listed in their stored order, like the output of the Translate tab. A terminal with BiDi support puts them in reading order; in one without it, their letters run left to right.
 
 ### Deleting an entry
 
