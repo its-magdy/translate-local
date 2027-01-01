@@ -172,6 +172,15 @@ function readForms(value: string | null): string[] | undefined {
   }
 }
 
+/** What `addMany()` did with its entries, one count per entry given. */
+export interface GlossaryAddCounts {
+  imported: number;
+  /** Duplicates with forms, which replaced the stored entry's forms. */
+  updated: number;
+  /** Duplicates without forms, which changed nothing. */
+  skipped: number;
+}
+
 export class GlossaryStore {
   private db: Database;
   /** False for an older database the store could not add the forms column to (read-only): forms read as none. */
@@ -219,6 +228,10 @@ export class GlossaryStore {
   }
 
   add(entry: Omit<GlossaryEntry, "id">): GlossaryEntry {
+    return this.insert(entry).entry;
+  }
+
+  private insert(entry: Omit<GlossaryEntry, "id">): { entry: GlossaryEntry; outcome: keyof GlossaryAddCounts } {
     if (entry.sourceTerm.trim().length === 0 || entry.targetTerm.trim().length === 0) {
       throw new TlError(
         "INVALID_INPUT",
@@ -244,7 +257,10 @@ export class GlossaryStore {
         if (existing) {
           if (forms) this.db.run(`UPDATE glossary SET forms = ? WHERE id = ?`, [JSON.stringify(forms), existing.id]);
           const kept = forms ?? readForms(existing.forms);
-          return { id: existing.id, ...rest, ...(kept ? { forms: kept } : {}) };
+          return {
+            entry: { id: existing.id, ...rest, ...(kept ? { forms: kept } : {}) },
+            outcome: forms ? "updated" : "skipped",
+          };
         }
         // Row vanished between INSERT OR IGNORE and SELECT — fall through to return the new id
       }
@@ -252,15 +268,16 @@ export class GlossaryStore {
       const msg = err instanceof Error ? err.message : String(err);
       throw new TlError("GLOSSARY_DB_ERROR", `Failed to add glossary entry: ${msg}`, "Check for db corruption", err);
     }
-    return { id, ...added };
+    return { entry: { id, ...added }, outcome: "imported" };
   }
 
   /** Add many entries in one transaction — bulk import pays one commit instead of one per row. */
-  addMany(entries: Omit<GlossaryEntry, "id">[]): number {
+  addMany(entries: Omit<GlossaryEntry, "id">[]): GlossaryAddCounts {
+    const counts: GlossaryAddCounts = { imported: 0, updated: 0, skipped: 0 };
     this.db.transaction(() => {
-      for (const e of entries) this.add(e);
+      for (const e of entries) counts[this.insert(e).outcome]++;
     })();
-    return entries.length;
+    return counts;
   }
 
   remove(id: string): boolean {

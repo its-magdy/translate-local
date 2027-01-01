@@ -289,6 +289,25 @@ describe("GlossaryStore", () => {
     expect(store.list()[0].forms).toEqual(["Zweige"]);
   });
 
+  it("addMany counts imported, updated and skipped entries", () => {
+    const deploy = { sourceTerm: "deploy", targetTerm: "bereitstellen", sourceLang: "en", targetLang: "de" };
+    const branch = { sourceTerm: "branch", targetTerm: "Zweig", sourceLang: "en", targetLang: "de" };
+    expect(store.addMany([])).toEqual({ imported: 0, updated: 0, skipped: 0 });
+    expect(store.addMany([deploy, { ...branch, forms: ["Zweige"] }])).toEqual({ imported: 2, updated: 0, skipped: 0 });
+    expect(store.addMany([deploy, branch])).toEqual({ imported: 0, updated: 0, skipped: 2 });
+
+    // New, repeated within the batch, a duplicate with forms, and one whose only form is the target itself.
+    const commit = { sourceTerm: "commit", targetTerm: "Commit", sourceLang: "en", targetLang: "de" };
+    expect(
+      store.addMany([commit, commit, { ...deploy, forms: ["Bereitstellung"] }, { ...branch, forms: ["Zweig"] }]),
+    ).toEqual({ imported: 1, updated: 1, skipped: 2 });
+    expect(store.list().map((e) => [e.sourceTerm, e.forms])).toEqual([
+      ["branch", ["Zweige"]],
+      ["commit", undefined],
+      ["deploy", ["Bereitstellung"]],
+    ]);
+  });
+
   it("adds and lists entries", () => {
     store.add({ sourceTerm: "API", targetTerm: "واجهة برمجة", sourceLang: "en", targetLang: "ar" });
     const entries = store.list("en", "ar");

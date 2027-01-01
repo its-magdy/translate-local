@@ -195,6 +195,19 @@ describe("tl CLI", () => {
       expect(r.stdout).toContain("Imported 1");
     });
 
+    it("import reports skipped and updated duplicates apart from new entries", () => {
+      const csvFile = join(tmpDir, "terms.csv");
+      const importCsv = (csv: string) => {
+        writeFileSync(csvFile, csv);
+        const r = run(["glossary", "import", csvFile], ownHome());
+        expect(r.exitCode).toBe(0);
+        return r.stdout.trim();
+      };
+      expect(importCsv("a,b,en,fr\nc,d,en,fr\n")).toBe("Imported 2 entries");
+      expect(importCsv("a,b,en,fr\nc,d,en,fr\n")).toBe("Imported 0 entries (2 duplicates skipped)");
+      expect(importCsv("a,b,en,fr\nc,d,en,fr,,,ds\ne,f,en,fr\n")).toBe("Imported 1 entry (1 updated, 1 duplicate skipped)");
+    });
+
     // BUG-004: invalid language codes should be rejected
     it("rejects invalid --to language in glossary add (BUG-004)", () => {
       const r = run(["glossary", "add", "--source", "test", "--target", "test", "--from", "en", "--to", "xyz"]);
