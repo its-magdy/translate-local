@@ -38,6 +38,9 @@ async function startApp({ sourceLang, targetLang, terms = [], arabic = {}, width
   mountApp({ config, session, glossaryStore: glossary, renderer: t.renderer }, () => {});
   await t.renderOnce();
 
+  const settle = async () => {
+    for (let i = 0; i < 3; i++) await t.renderOnce();
+  };
   const find = <T>(id: string) => t.renderer.root.findDescendantById(id) as T;
   return {
     ...t,
@@ -51,7 +54,10 @@ async function startApp({ sourceLang, targetLang, terms = [], arabic = {}, width
         await Bun.sleep(10);
         await t.renderOnce();
       }
+      // The error area takes the height of its message one frame after it shows.
+      await settle();
     },
+    settle,
     sourceText: () => find<TextareaRenderable>("translate-source").plainText,
     lang: (id: string) => find<SelectRenderable>(id).getSelectedOption()?.value,
     terms: () => glossary.list().map((e) => e.sourceTerm),
@@ -287,6 +293,22 @@ describe("translate status line", () => {
     expect(app.captureCharFrame()).toContain("END.png");
   });
 
+  it("keeps every character and space of a message that wraps inside a word", async () => {
+    const app = await startApp({ sourceLang: "en", width: 80 });
+    // An odd offset, so the line breaks fall inside the emoji's surrogate pairs and next to the spaces.
+    const message = `Image not found: /tmp/x${"😀".repeat(70)}/two  spaces.png ${"y".repeat(70)}  ${"z".repeat(90)}  end`;
+    app.session.adapter.translate = async () => {
+      throw new TlError("IMAGE_NOT_FOUND", message, "The hint");
+    };
+    await app.keys.typeText("hello");
+    await app.pressTranslate("The hint");
+    const frame = app.captureCharFrame();
+    expect(frame.match(/😀/g)).toHaveLength(70);
+    expect(frame).toContain("/two  spaces.png");
+    const shown = frame.slice(frame.indexOf("Image not found"), frame.indexOf("The hint"));
+    expect(shown.replace(/\s/g, "")).toBe(message.replace(/\s/g, ""));
+  });
+
   it("wraps the error again when the terminal is resized", async () => {
     const app = await startApp({ sourceLang: "en", width: 120 });
     app.session.adapter.translate = async () => {
@@ -296,7 +318,7 @@ describe("translate status line", () => {
     await app.pressTranslate("The hint");
     expect(app.captureCharFrame()).toMatch(/word end *\nThe hint/);
     app.resize(80, 24);
-    await app.renderOnce();
+    await app.settle();
     expect(app.captureCharFrame()).toMatch(/● Error *\n(word )+ *\n(word )+end *\nThe hint/);
   });
 });

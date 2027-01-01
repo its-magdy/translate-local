@@ -153,17 +153,12 @@ export function makeTranslateView(state: AppState, parent: BoxRenderable): View 
   const errorHint = new TextRenderable(renderer, { id: "error-hint", content: "", fg: C.textSecondary, width: "100%" });
   errorBox.add(errorHint);
 
-  // A ScrollBox doesn't shrink to its content, so set its height: the wrapped
-  // message, up to a third of the screen so the panes stay.
-  let errorText = "";
-  function layoutError() {
-    const width = renderer.width - 1; // the scrollbar's column
-    const wrapped = wrapText(errorText, width);
-    const rows = wrapped.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil(Bun.stringWidth(line) / width)), 0);
-    errorMessage.content = wrapped;
-    errorScroll.height = Math.max(1, Math.min(rows, Math.floor(renderer.height / 3)));
-  }
-  renderer.on("resize", layoutError);
+  // A ScrollBox doesn't shrink to its content, so once a frame has wrapped the
+  // message, give it that height, up to a third of the screen so the panes stay.
+  renderer.on("frame", () => {
+    const rows = Math.max(1, Math.min(errorMessage.height, Math.floor(renderer.height / 3)));
+    if (errorBox.visible && errorScroll.height !== rows) errorScroll.height = rows;
+  });
 
   // flexShrink 0 keeps the whole status on a narrow terminal, cutting the
   // shortcuts instead.
@@ -261,8 +256,7 @@ export function makeTranslateView(state: AppState, parent: BoxRenderable): View 
 
   function showError(err: unknown) {
     updateStatus(C.red, "Error");
-    errorText = (err instanceof TlError ? err.message : String(err)).trim();
-    layoutError();
+    errorMessage.content = (err instanceof TlError ? err.message : String(err)).trim();
     errorHint.content = err instanceof TlError ? err.hint : "";
     errorScroll.scrollTop = 0;
     errorBox.visible = true;
