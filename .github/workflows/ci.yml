@@ -88,7 +88,19 @@ jobs:
     needs: [typecheck, test]
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      actions: read
     steps:
       - name: All CI jobs passed
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
         run: exit 1
+
+      # A matrix job that never got a runner is cancelled, but `needs` still
+      # reports success, so read each job's own conclusion too.
+      - name: Every CI job ran
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bad=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
+            --jq '.jobs[] | select(.name != "ci-ok" and .conclusion != "success") | "\(.name): \(.conclusion)"')
+          [ -z "$bad" ] || { echo "::error::not successful: $bad"; exit 1; }
