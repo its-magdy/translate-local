@@ -16,7 +16,7 @@ afterEach(async () => {
 });
 
 /** The app on a test renderer, with the mock adapter and temp databases. */
-async function startApp({ sourceLang, targetLang, terms = [], width = 120 }: { sourceLang?: string; targetLang?: string; terms?: string[]; width?: number } = {}) {
+async function startApp({ sourceLang, targetLang, terms = [], width = 120, height = 24 }: { sourceLang?: string; targetLang?: string; terms?: string[]; width?: number; height?: number } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "tl-tui-"));
   const config = configSchema.parse({
     glossary: { dbPath: join(dir, "glossary.db") },
@@ -27,7 +27,7 @@ async function startApp({ sourceLang, targetLang, terms = [], width = 120 }: { s
   const glossary = session.glossaryStore;
   for (const term of terms) glossary.add({ sourceTerm: term, targetTerm: `${term}-fr`, sourceLang: "en", targetLang: "fr" });
 
-  const t = await createTestRenderer({ width, height: 24 });
+  const t = await createTestRenderer({ width, height });
   cleanups.push(async () => {
     await t.dispose();
     // Windows can't delete a database that is still open.
@@ -233,13 +233,13 @@ describe("translate status line", () => {
     expect(app.captureCharFrame()).toMatch(/Ctrl\+Q quit *● \d+ms/);
   });
 
-  it("keeps the hint and the panes on screen when the message holds a whole HTML page", async () => {
-    const app = await startApp({ sourceLang: "en", width: 80 });
+  it.each([16, 24])("keeps the hint and the panes on an 80x%d screen when the message holds a whole HTML page", async (height) => {
+    const app = await startApp({ sourceLang: "en", width: 80, height });
     app.session.adapter.translate = async () => {
       throw new TlError("TRANSLATION_FAILED", `Ollama returned HTTP 404: ${"<p>\n  not found\n</p>\n".repeat(500)}`, "Check that the model is available: ollama list");
     };
     await app.keys.typeText("hello");
-    await app.pressTranslate("ollama list");
+    await app.pressTranslate("Check that the model");
     const frame = app.captureCharFrame();
     expect(frame).toContain("● Ollama returned HTTP 404: <p> not found </p>");
     expect(frame.replace(/\s+/g, " ")).toContain("… — Check that the model is available: ollama list");

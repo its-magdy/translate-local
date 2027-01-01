@@ -243,8 +243,8 @@ export function makeTranslateView(state: AppState, parent: BoxRenderable): View 
   let activeAbort: AbortController | null = null;
 
   // A message can hold a whole HTTP response body. The cap keeps the hint and
-  // the panes on an 80x24 screen, and is far above any message tl writes itself.
-  const MAX_ERROR_CHARS = 800;
+  // the panes on an 80x16 screen, and is well above the messages tl writes itself.
+  const MAX_ERROR_CHARS = 400;
 
   function showError(err: unknown) {
     const full = (err instanceof TlError ? err.message : `Error: ${String(err)}`).replace(/\s+/g, " ").trim();

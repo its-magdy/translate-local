@@ -29,7 +29,7 @@ Language selectors at the top control the source and target languages. They star
 
 If a default in your config isn't a supported language code, its selector shows `Unsupported:` and the code. **Ctrl+T** then reports it instead of translating, until you pick another language or fix the config.
 
-The status bar at the bottom shows translation progress, then the duration (plus glossary coverage when a glossary term matched) after each translation, or the error and its hint when one fails; a long error wraps over several lines so you can read all of it. An amber dot with "Placeholders: not all kept" means the translation lost or changed a placeholder such as `{name}` or `%s`, so check it before you use it.
+The status bar at the bottom shows translation progress, then the duration (plus glossary coverage when a glossary term matched) after each translation, or the error and its hint when one fails; a long error wraps over several lines. Only a message over 400 characters, such as a whole HTML page from a proxy, is cut (`…`); its hint is always shown in full. An amber dot with "Placeholders: not all kept" means the translation lost or changed a placeholder such as `{name}` or `%s`, so check it before you use it.
 
 Pressing **Ctrl+T** again while a translation is running cancels it (the model stops generating) and starts a new one.
 
