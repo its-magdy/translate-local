@@ -101,6 +101,13 @@ describe("tl CLI", () => {
       expect(r.stdout).toContain("Backend:");
       expect(r.stdout).toContain("Model:");
     });
+
+    it("help does not promise a health check", () => {
+      const r = run(["config", "status", "--help"]);
+      expect(r.exitCode).toBe(0);
+      expect(r.stdout).toContain("Show current configuration");
+      expect(r.stdout).not.toContain("health");
+    });
   });
 
   describe("glossary", () => {
