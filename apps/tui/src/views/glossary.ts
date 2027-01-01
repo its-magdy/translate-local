@@ -197,7 +197,7 @@ export function makeGlossaryView(state: AppState, parent: BoxRenderable): View {
     tgtInput.value = "";
     srcRtlPreview.content = "";
     rtlPreview.content = "";
-    tgtInput.blur();
+    srcInput.focus();
     refreshList();
   });
 

@@ -187,6 +187,17 @@ describe("glossary add form", () => {
     app.keys.pressEnter();
     expect(app.glossary.list()).toMatchObject([{ sourceTerm: "new", targetTerm: "neu", sourceLang: expected, targetLang: "ar" }]);
   });
+
+  it("focuses the source input after a save, so the next term can be typed at once", async () => {
+    const app = await startGlossary();
+    for (const [source, target] of [["one", "eins"], ["two", "zwei"]]) {
+      await app.keys.typeText(source);
+      await app.click("g-tgt-input");
+      await app.keys.typeText(target);
+      app.keys.pressEnter();
+    }
+    expect(app.terms().sort()).toEqual(["one", "two"]);
+  });
 });
 
 describe("translate status line", () => {
