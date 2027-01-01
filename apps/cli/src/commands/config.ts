@@ -21,10 +21,10 @@ export function makeConfigCommand(): Command {
       console.log(`Config updated. Backend: local`);
     }));
 
-  // status — show config and test adapter health
+  // status — show config
   cmd
     .command("status")
-    .description("Show current configuration and adapter health")
+    .description("Show current configuration")
     .action(() => runAction(() => {
       const config = loadConfig();
       const { adapter } = config;

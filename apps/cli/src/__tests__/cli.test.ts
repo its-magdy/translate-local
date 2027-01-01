@@ -101,6 +101,13 @@ describe("tl CLI", () => {
       expect(r.stdout).toContain("Backend:");
       expect(r.stdout).toContain("Model:");
     });
+
+    it("help does not promise a health check", () => {
+      const r = run(["config", "status", "--help"]);
+      expect(r.exitCode).toBe(0);
+      expect(r.stdout).toContain("Show current configuration");
+      expect(r.stdout).not.toContain("health");
+    });
   });
 
   describe("glossary", () => {
@@ -193,6 +200,19 @@ describe("tl CLI", () => {
       const r = run(["glossary", "import", csvFile], ownHome());
       expect(r.exitCode).toBe(0);
       expect(r.stdout).toContain("Imported 1");
+    });
+
+    it("import reports skipped and updated duplicates apart from new entries", () => {
+      const csvFile = join(tmpDir, "terms.csv");
+      const importCsv = (csv: string) => {
+        writeFileSync(csvFile, csv);
+        const r = run(["glossary", "import", csvFile], ownHome());
+        expect(r.exitCode).toBe(0);
+        return r.stdout.trim();
+      };
+      expect(importCsv("a,b,en,fr\nc,d,en,fr\n")).toBe("Imported 2 entries");
+      expect(importCsv("a,b,en,fr\nc,d,en,fr\n")).toBe("Imported 0 entries (2 duplicates skipped)");
+      expect(importCsv("a,b,en,fr\nc,d,en,fr,,,ds\ne,f,en,fr\n")).toBe("Imported 1 entry (1 updated, 1 duplicate skipped)");
     });
 
     // BUG-004: invalid language codes should be rejected

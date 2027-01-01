@@ -128,8 +128,12 @@ export function makeGlossaryCommand(): Command {
         entries.push({ sourceTerm, targetTerm, sourceLang, targetLang, domain: domain || undefined, note: note || undefined, forms: parseForms(forms) });
       }
       // One transaction for the whole file — per-row inserts pay a commit each.
-      const added = await withGlossary((store) => store.addMany(entries));
-      console.log(`Imported ${added} entries`);
+      const { imported, updated, skipped } = await withGlossary((store) => store.addMany(entries));
+      const duplicates = [
+        ...(updated > 0 ? [`${updated} updated`] : []),
+        ...(skipped > 0 ? [`${skipped} ${skipped === 1 ? "duplicate" : "duplicates"} skipped`] : []),
+      ];
+      console.log(`Imported ${imported} ${imported === 1 ? "entry" : "entries"}${duplicates.length > 0 ? ` (${duplicates.join(", ")})` : ""}`);
     }));
 
   // export

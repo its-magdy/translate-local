@@ -250,7 +250,12 @@ Import entries from a CSV file.
 
 ```bash
 tl glossary import ./terms.csv
+# Imported 2 entries
+tl glossary import ./terms.csv
+# Imported 0 entries (2 duplicates skipped)
 ```
+
+A row that already exists (same source, target and languages) is skipped, or counted as updated when it has at least one usable form: its `forms` then replace the stored ones. Blank forms, a bare `…` or `...`, and the target itself are not usable and are ignored.
 
 See [glossary-guide.md](glossary-guide.md) for the CSV format.
 
