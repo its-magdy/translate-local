@@ -208,11 +208,12 @@ describe("matchTerms", () => {
     entries.push(...words.map((w) => entry(w, `t-${w}`)));
     let text = "";
     while (text.length < 10_000) text += `${words.join(" ")} lorem ipsum ${text.length} `;
-    const t0 = performance.now();
+    // CPU time, not wall time, so a busy machine doesn't fail this.
+    const start = process.cpuUsage();
     const hits = matchTerms(text, entries);
-    const elapsed = performance.now() - t0;
+    const { user, system } = process.cpuUsage(start);
     expect(hits.length).toBeGreaterThan(0);
-    expect(elapsed).toBeLessThan(200);
+    expect((user + system) / 1000).toBeLessThan(200);
   });
 
   it("escapes regex metacharacters in terms", () => {

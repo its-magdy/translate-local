@@ -101,12 +101,12 @@ describe("TranslateGemmaLocalAdapter against a fake Ollama", () => {
   test("streaming: completes when total time exceeds the timeout but tokens keep flowing", async () => {
     const endpoint = serveParts([
       { text: line({ response: "a", done: false }) },
-      { delayMs: 120, text: line({ response: "b", done: false }) },
-      { delayMs: 120, text: line({ response: "c", done: false }) },
-      { delayMs: 120, text: line({ response: "", done: true }) },
+      { delayMs: 400, text: line({ response: "b", done: false }) },
+      { delayMs: 400, text: line({ response: "c", done: false }) },
+      { delayMs: 400, text: line({ response: "", done: true }) },
     ]);
     const chunks: string[] = [];
-    const result = await new TranslateGemmaLocalAdapter("m", endpoint, 250).translate(streaming(chunks));
+    const result = await new TranslateGemmaLocalAdapter("m", endpoint, 1000).translate(streaming(chunks));
     expect(result.translated).toBe("abc");
     expect(chunks).toEqual(["a", "b", "c"]);
   });
