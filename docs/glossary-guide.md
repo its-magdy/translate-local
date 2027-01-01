@@ -179,7 +179,7 @@ Import:
 tl glossary import ./terms.csv
 ```
 
-Duplicate entries (same source, target, source_lang, target_lang) are skipped, except that a duplicate row with forms replaces the stored entry's forms and counts as updated. A form equal to the target is ignored, so a row with only that one is skipped. The output gives each count: `Imported 3 entries (1 updated, 2 duplicates skipped)`. The whole file is imported in a single transaction — if the import fails partway, no rows are written. A `source,target,…` header row, lines starting with `#`, and rows missing a required column are skipped; a row with an unsupported language code is skipped with a warning.
+Duplicate entries (same source, target, source_lang, target_lang) are skipped, except that a duplicate row with at least one usable form replaces the stored entry's forms and counts as updated. Blank forms, a bare `…` or `...`, and the target itself are not usable and are ignored. The output gives each count: `Imported 3 entries (1 updated, 2 duplicates skipped)`. The whole file is imported in a single transaction — if the import fails partway, no rows are written. A `source,target,…` header row, lines starting with `#`, and rows missing a required column are skipped; a row with an unsupported language code is skipped with a warning.
 
 ## CRUD via CLI
 
