@@ -2,6 +2,12 @@ import { describe, test, expect } from "bun:test";
 import { injectGlossaryTags, stripGlossaryTags, keptTermForm, capitalizeTerm, normalizeWhitespace, computeGlossaryCoverage, foundForm, tagCheckCandidates, checkKeepsWord, driftCandidates, checkWritesDriftedWord } from "../utils/text";
 import type { GlossaryHit } from "../types";
 
+// CPU time, not wall time: on a busy CI runner these cases wait up to 10x longer than they run.
+function cpuMs(start: NodeJS.CpuUsage): number {
+  const { user, system } = process.cpuUsage(start);
+  return (user + system) / 1000;
+}
+
 function makeHit(sourceTerm: string, targetTerm: string, startIndex: number): GlossaryHit {
   return {
     entry: {
@@ -319,14 +325,14 @@ describe("stripGlossaryTags", () => {
   });
 
   test("runs in linear time on many unclosed tags", () => {
-    const start = performance.now();
+    const start = process.cpuUsage();
     stripGlossaryTags("<term>".repeat(100_000));
     stripGlossaryTags("<term".repeat(100_000));
     stripGlossaryTags('<term translation=""'.repeat(100_000));
     // One </term> at the end, which every opening tag would look for.
     stripGlossaryTags("<term>".repeat(100_000) + "</term>");
     stripGlossaryTags('<term translation="a">b '.repeat(100_000) + "</term>");
-    expect(performance.now() - start).toBeLessThan(1000);
+    expect(cpuMs(start)).toBeLessThan(1000);
   });
 });
 
@@ -388,9 +394,9 @@ describe("glossary term forms", () => {
 
   test("matches forms in linear time on long runs of spaces", () => {
     const spaces = " ".repeat(20_000);
-    const start = performance.now();
+    const start = process.cpuUsage();
     foundForm(`a${spaces}b`, "x", [`stellen${spaces}bereit`, `stellen …${spaces}bereit`]);
-    expect(performance.now() - start).toBeLessThan(1000);
+    expect(cpuMs(start)).toBeLessThan(1000);
   });
 
   test("never splits the target term itself, even with an ellipsis", () => {
@@ -610,7 +616,7 @@ describe("tag check", () => {
   });
 
   test("runs in linear time on many tags", () => {
-    const start = performance.now();
+    const start = process.cpuUsage();
     const tags = Array.from({ length: 50_000 }, (_, i) => `<term translation="w${i}q">x</term> filler text`).join(" ");
     tagCheckCandidates(tags, [makeHit("a", "filler", 0), makeHit("b", "w7q", 0)]);
     tagCheckCandidates("<term".repeat(100_000), [deploy]);
@@ -618,16 +624,16 @@ describe("tag check", () => {
     tagCheckCandidates('<term translation="bereitstellen">a '.repeat(50_000) + "</term>", [deploy]);
     tagCheckCandidates('<term translation="bereitstellen">a</term>'.repeat(50_000) + " bereitstellen", [deploy]);
     checkKeepsWord("a ".repeat(100_000) + "bereitstellen", "bereitstellen", "a b");
-    expect(performance.now() - start).toBeLessThan(1000);
+    expect(cpuMs(start)).toBeLessThan(1000);
   });
 
   test("finds the term outside the tags in linear time when it repeats at every period", () => {
     // Never at word edges, so a search that rejects each match is quadratic: about 7 s here
     // with an indexOf loop, 0.3 s with KMP. Large n keeps that gap wide on slow CI runners.
     const long = "abcd efgh".repeat(48_000);
-    const start = performance.now();
+    const start = process.cpuUsage();
     tagCheckCandidates(`<term translation="${long}">taux</term> ${"abcd efgh".repeat(96_000)}`, [makeHit("cache", long, 0)]);
-    expect(performance.now() - start).toBeLessThan(4000);
+    expect(cpuMs(start)).toBeLessThan(4000);
   });
 });
 
@@ -684,7 +690,7 @@ describe("drift check", () => {
   });
 
   test("runs in linear time", () => {
-    const start = performance.now();
+    const start = process.cpuUsage();
     driftCandidates('<term translation="antémémoire">a b</term> '.repeat(50_000), [cache]);
     checkWritesDriftedWord("taux ".repeat(100_000), "antémémoire", "réussite de taux");
     checkWritesDriftedWord("antémémoire", "antémémoire", `a${"-".repeat(40_000)}a b`);
@@ -696,14 +702,14 @@ describe("drift check", () => {
     // A long term and a span of many distinct words, each looked for inside the term.
     const term = "z".repeat(32_000);
     checkWritesDriftedWord(term, term, Array.from({ length: 32_000 }, (_, i) => `word${i}`).join(" "));
-    expect(performance.now() - start).toBeLessThan(1000);
+    expect(cpuMs(start)).toBeLessThan(1000);
   });
 
   test("finds the term outside the tag in linear time when it repeats at every period", () => {
     // As the tag check's case: quadratic with an indexOf loop, wide gap at this size.
     const long = "abcd efgh".repeat(48_000);
-    const start = performance.now();
+    const start = process.cpuUsage();
     driftCandidates(`<term translation="${long}">taux de réussite</term> ${"abcd efgh".repeat(96_000)}`, [makeHit("cache", long, 0)]);
-    expect(performance.now() - start).toBeLessThan(4000);
+    expect(cpuMs(start)).toBeLessThan(4000);
   });
 });
