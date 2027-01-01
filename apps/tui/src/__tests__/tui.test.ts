@@ -16,7 +16,7 @@ afterEach(async () => {
 });
 
 /** The app on a test renderer, with the mock adapter and temp databases. */
-async function startApp({ sourceLang, targetLang, terms = [], width = 120, height = 24 }: { sourceLang?: string; targetLang?: string; terms?: string[]; width?: number; height?: number } = {}) {
+async function startApp({ sourceLang, targetLang, terms = [], arabic = {}, width = 120, height = 24 }: { sourceLang?: string; targetLang?: string; terms?: string[]; arabic?: Record<string, string>; width?: number; height?: number } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "tl-tui-"));
   const config = configSchema.parse({
     glossary: { dbPath: join(dir, "glossary.db") },
@@ -26,6 +26,7 @@ async function startApp({ sourceLang, targetLang, terms = [], width = 120, heigh
   const session = new TranslationSession(config, "mock");
   const glossary = session.glossaryStore;
   for (const term of terms) glossary.add({ sourceTerm: term, targetTerm: `${term}-fr`, sourceLang: "en", targetLang: "fr" });
+  for (const [sourceTerm, targetTerm] of Object.entries(arabic)) glossary.add({ sourceTerm, targetTerm, sourceLang: "en", targetLang: "ar" });
 
   const t = await createTestRenderer({ width, height });
   cleanups.push(async () => {
@@ -173,6 +174,15 @@ describe("glossary list keys", () => {
   });
 });
 
+describe("glossary list", () => {
+  it("shows right-to-left translations in their stored order, leaving BiDi to the terminal", async () => {
+    const app = await startGlossary({ arabic: { docker: "Docker", api: "واجهة API 2" } });
+    const frame = app.captureCharFrame();
+    expect(frame).toMatch(/docker +Docker +\[en→ar\]/);
+    expect(frame).toMatch(/api +واجهة API 2 +\[en→ar\]/);
+  });
+});
+
 describe("glossary add form", () => {
   it.each([
     [undefined, "en"],
@@ -185,6 +195,30 @@ describe("glossary add form", () => {
     await app.keys.typeText("neu");
     app.keys.pressEnter();
     expect(app.glossary.list()).toMatchObject([{ sourceTerm: "new", targetTerm: "neu", sourceLang: expected, targetLang: "ar" }]);
+  });
+
+  it("focuses the source input after a save, so the next term can be typed at once", async () => {
+    const app = await startGlossary();
+    for (const [source, target] of [["one", "eins"], ["two", "zwei"]]) {
+      await app.keys.typeText(source);
+      await app.click("g-tgt-input");
+      await app.keys.typeText(target);
+      app.keys.pressEnter();
+    }
+    expect(app.terms().sort()).toEqual(["one", "two"]);
+  });
+
+  it.each([80, 90, 120])("keeps the SRC and TGT labels at %d columns, also with right-to-left previews", async (width) => {
+    const app = await startGlossary({ width });
+    const row = () => app.captureCharFrame().split("\n").find((l) => l.includes("SRC")) ?? "";
+    expect(row()).toMatch(/^SRC source term +TGT target term/);
+    await app.keys.typeText("مرحبا");
+    await app.click("g-tgt-input");
+    await app.keys.typeText("استخدامات المستخدمين");
+    await app.renderOnce();
+    expect(row()).toMatch(/^SRC مرحبا +→ مرحبا +TGT .*→ استخدامات ال/);
+    // A preview too long for its column is cut there, not wrapped into the row below.
+    expect(app.captureCharFrame()).toMatch(/\nFROM  ▶ en +English +→  TO  ▶ ar +Arabic +\[Enter\] \+ Add *\n/);
   });
 });
 
