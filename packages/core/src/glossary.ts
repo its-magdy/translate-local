@@ -175,9 +175,9 @@ function readForms(value: string | null): string[] | undefined {
 /** What `addMany()` did with its entries, one count per entry given. */
 export interface GlossaryAddCounts {
   imported: number;
-  /** Duplicates with forms, which replaced the stored entry's forms. */
+  /** Duplicates with usable forms (see normalizeForms), which replaced the stored entry's forms. */
   updated: number;
-  /** Duplicates without forms, which changed nothing. */
+  /** Duplicates without usable forms, which changed nothing. */
   skipped: number;
 }
 
