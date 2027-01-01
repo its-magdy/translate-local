@@ -198,6 +198,19 @@ describe("glossary add form", () => {
     }
     expect(app.terms().sort()).toEqual(["one", "two"]);
   });
+
+  it.each([80, 90, 120])("keeps the SRC and TGT labels at %d columns, also with right-to-left previews", async (width) => {
+    const app = await startGlossary({ width });
+    const row = () => app.captureCharFrame().split("\n").find((l) => l.includes("SRC")) ?? "";
+    expect(row()).toMatch(/^SRC source term +TGT target term/);
+    await app.keys.typeText("مرحبا");
+    await app.click("g-tgt-input");
+    await app.keys.typeText("استخدامات المستخدمين");
+    await app.renderOnce();
+    expect(row()).toMatch(/^SRC مرحبا +→ مرحبا +TGT .*→ استخدامات ال/);
+    // A preview too long for its column is cut there, not wrapped into the row below.
+    expect(app.captureCharFrame()).toMatch(/\nFROM  ▶ en +English +→  TO  ▶ ar +Arabic +\[Enter\] \+ Add *\n/);
+  });
 });
 
 describe("translate status line", () => {

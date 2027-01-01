@@ -61,15 +61,16 @@ export function makeGlossaryView(state: AppState, parent: BoxRenderable): View {
 
   const termRow = new BoxRenderable(renderer, { id: "glossary-term-row", flexDirection: "row", height: 1, width: "100%" });
   formContainer.add(termRow);
-  termRow.add(new TextRenderable(renderer, { id: "src-label", content: "SRC ", fg: C.textMuted }));
+  // At 80 columns the row is too narrow for everything: the previews give way, never the labels.
+  termRow.add(new TextRenderable(renderer, { id: "src-label", content: "SRC ", fg: C.textMuted, flexShrink: 0 }));
   const srcInput = new InputRenderable(renderer, { id: "g-src-input", width: 20, placeholder: "source term" });
   termRow.add(srcInput);
-  const srcRtlPreview = new TextRenderable(renderer, { id: "g-src-rtl-preview", content: "", fg: C.textMuted, width: 22 });
+  const srcRtlPreview = new TextRenderable(renderer, { id: "g-src-rtl-preview", content: "", fg: C.textMuted, width: 22, flexShrink: 1, wrapMode: "none" });
   termRow.add(srcRtlPreview);
-  termRow.add(new TextRenderable(renderer, { id: "tgt-label", content: "  TGT ", fg: C.textMuted }));
+  termRow.add(new TextRenderable(renderer, { id: "tgt-label", content: "  TGT ", fg: C.textMuted, flexShrink: 0 }));
   const tgtInput = new InputRenderable(renderer, { id: "g-tgt-input", width: 20, placeholder: "target term" });
   termRow.add(tgtInput);
-  const rtlPreview = new TextRenderable(renderer, { id: "g-rtl-preview", content: "", fg: C.textMuted, width: 22 });
+  const rtlPreview = new TextRenderable(renderer, { id: "g-rtl-preview", content: "", fg: C.textMuted, width: 22, flexShrink: 1, wrapMode: "none" });
   termRow.add(rtlPreview);
 
   const langRow = new BoxRenderable(renderer, { id: "glossary-lang-row", flexDirection: "row", height: 1, width: "100%" });

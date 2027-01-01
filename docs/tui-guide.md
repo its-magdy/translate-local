@@ -62,7 +62,9 @@ View, add, and delete glossary entries.
 1. Set the source and target languages: click a selector, then press **Up/Down**. They start at `defaults.sourceLang` and `defaults.targetLang`; the source selector has no auto-detect, so with the default `auto` it starts on English
 2. Type the source term in the left input. It has the focus when you open the tab; click it if you changed a language
 3. Click the right input and type the target translation (**Tab** switches tabs, not fields)
-4. Press **Enter** in the target input to save
+4. Press **Enter** in the target input to save. The form empties and the focus returns to the source input, ready for the next term
+
+Right-to-left terms are listed in their stored order, like the output of the Translate tab: the terminal's own BiDi support puts them in reading order.
 
 ### Deleting an entry
 
