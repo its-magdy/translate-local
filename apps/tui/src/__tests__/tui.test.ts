@@ -223,8 +223,7 @@ describe("translate status line", () => {
     await app.keys.typeText("hello");
     await app.pressTranslate("retry the same text.");
     const shown = app.captureCharFrame().replace(/\s+/g, " ");
-    expect(shown).toContain("● Ollama is not reachable at http://127.0.0.1:1 — Ensure Ollama is running: ollama serve. Then press the translate shortcut again to retry the same text.");
-    expect(shown).toContain("Ctrl+T translate · Tab switch · Ctrl+Q quit");
+    expect(shown).toContain("Ctrl+T translate · Tab switch · Ctrl+Q quit● Error Ollama is not reachable at http://127.0.0.1:1 Ensure Ollama is running: ollama serve. Then press the translate shortcut again to retry the same text.");
     expect(app.statusDot().equals(parseColor(C.red))).toBe(true);
 
     app.session.adapter.translate = adapter;
@@ -233,17 +232,38 @@ describe("translate status line", () => {
     expect(app.captureCharFrame()).toMatch(/Ctrl\+Q quit *● \d+ms/);
   });
 
-  it.each([16, 24])("keeps the hint and the panes on an 80x%d screen when the message holds a whole HTML page", async (height) => {
-    const app = await startApp({ sourceLang: "en", width: 80, height });
+  it.each([
+    ["an HTML page", `Ollama returned HTTP 404: ${"<p>\n  not found\n</p>\n".repeat(50)}END.png`],
+    ["a long path", `Image not found: /${"directory/".repeat(60)}END.png`],
+    ["wide characters", `${"界".repeat(400)}END.png`],
+  ])("scrolls a message that holds %s, with the panes and the hint still on an 80x16 screen", async (_, message) => {
+    const app = await startApp({ sourceLang: "en", width: 80, height: 16 });
     app.session.adapter.translate = async () => {
-      throw new TlError("TRANSLATION_FAILED", `Ollama returned HTTP 404: ${"<p>\n  not found\n</p>\n".repeat(500)}`, "Check that the model is available: ollama list");
+      throw new TlError("TRANSLATION_FAILED", message, "Check that the model is available: ollama list");
     };
     await app.keys.typeText("hello");
-    await app.pressTranslate("Check that the model");
-    const frame = app.captureCharFrame();
-    expect(frame).toContain("● Ollama returned HTTP 404: <p> not found </p>");
-    expect(frame.replace(/\s+/g, " ")).toContain("… — Check that the model is available: ollama list");
-    expect(frame).toMatch(/^┌─ SOURCE .*\n│hello .*\n(│.*\n)*└.*\n Ctrl\+T translate/m);
+    await app.pressTranslate("ollama list");
+    const layout = /^┌─ SOURCE .*\n│hello .*\n(│.*\n)*└.*\n Ctrl\+T translate.*● Error *\n(.*\n){5}Check that the model is available: ollama list/m;
+    expect(app.captureCharFrame()).toMatch(layout);
+    expect(app.captureCharFrame()).toContain(message.slice(0, 15));
+    expect(app.captureCharFrame()).not.toContain("END.png");
+    for (let i = 0; i < 300; i++) await app.mockMouse.scroll(5, 11, "down");
+    await app.renderOnce();
+    expect(app.captureCharFrame()).toMatch(layout);
+    expect(app.captureCharFrame()).toContain("END.png");
+  });
+
+  it("wraps the error again when the terminal is resized", async () => {
+    const app = await startApp({ sourceLang: "en", width: 120 });
+    app.session.adapter.translate = async () => {
+      throw new TlError("TRANSLATION_FAILED", `${"word ".repeat(20)}end`, "The hint");
+    };
+    await app.keys.typeText("hello");
+    await app.pressTranslate("The hint");
+    expect(app.captureCharFrame()).toMatch(/word end *\nThe hint/);
+    app.resize(80, 24);
+    await app.renderOnce();
+    expect(app.captureCharFrame()).toMatch(/● Error *\n(word )+ *\n(word )+end *\nThe hint/);
   });
 });
 
@@ -270,7 +290,7 @@ describe("default languages the selectors don't list", () => {
     await app.keys.typeText("hello");
     await app.pressTranslate("config.jsonc");
     const shown = app.captureCharFrame().replace(/\s+/g, " ");
-    expect(shown).toContain(`● Unsupported ${side} language: "${code}" — Pick another one in the selector above, or fix defaults.${side}Lang in config.jsonc`);
+    expect(shown).toContain(`● Error Unsupported ${side} language: "${code}" Pick another one above, or fix defaults.${side}Lang in config.jsonc`);
     expect(calls).toBe(0);
 
     await app.click(`translate-${side === "source" ? "from" : "to"}-select`);

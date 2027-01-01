@@ -142,20 +142,37 @@ export function makeTranslateView(state: AppState, parent: BoxRenderable): View 
   });
   statusContainer.add(shortcuts);
 
-  const statusRow = new BoxRenderable(renderer, { id: "translate-status", flexDirection: "row" });
-  statusContainer.add(statusRow);
+  // An error gets its own lines under the status line: the message scrolls when
+  // it is long (it can hold a whole HTTP response), and the hint always shows.
+  const errorBox = new BoxRenderable(renderer, { id: "translate-error", flexDirection: "column", flexShrink: 0, width: "100%", visible: false });
+  container.add(errorBox);
+  const errorScroll = new ScrollBoxRenderable(renderer, { id: "error-scroll", width: "100%", flexGrow: 0, flexShrink: 0, height: 1, scrollY: true, scrollX: false });
+  errorBox.add(errorScroll);
+  const errorMessage = new TextRenderable(renderer, { id: "error-message", content: "", fg: C.red, width: "100%" });
+  errorScroll.content.add(errorMessage);
+  const errorHint = new TextRenderable(renderer, { id: "error-hint", content: "", fg: C.textSecondary, width: "100%" });
+  errorBox.add(errorHint);
+
+  // A ScrollBox doesn't shrink to its content, so set its height: the wrapped
+  // message, up to a third of the screen so the panes stay.
+  let errorText = "";
+  function layoutError() {
+    const width = renderer.width - 1; // the scrollbar's column
+    const wrapped = wrapText(errorText, width);
+    const rows = wrapped.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil(Bun.stringWidth(line) / width)), 0);
+    errorMessage.content = wrapped;
+    errorScroll.height = Math.max(1, Math.min(rows, Math.floor(renderer.height / 3)));
+  }
+  renderer.on("resize", layoutError);
 
   // flexShrink 0 keeps the whole status on a narrow terminal, cutting the
-  // shortcuts instead. `wrap` gives the status its own lines, as many as it needs.
-  function updateStatus(dotColor: string, text: string, { flexShrink = 1, wrap = false } = {}) {
-    destroyById(statusRow, "status-dot");
-    destroyById(statusRow, "status-text");
-    statusContainer.flexDirection = wrap ? "column" : "row";
-    statusContainer.height = wrap ? "auto" : 1;
-    statusContainer.flexShrink = wrap ? 0 : 1;
-    statusRow.flexShrink = flexShrink;
-    statusRow.add(new TextRenderable(renderer, { id: "status-dot", content: `● `, fg: dotColor, flexShrink: wrap ? 0 : flexShrink }));
-    statusRow.add(new TextRenderable(renderer, { id: "status-text", content: text + "  ", fg: C.textSecondary, flexShrink }));
+  // shortcuts instead.
+  function updateStatus(dotColor: string, text: string, flexShrink = 1) {
+    errorBox.visible = false;
+    destroyById(statusContainer, "status-dot");
+    destroyById(statusContainer, "status-text");
+    statusContainer.add(new TextRenderable(renderer, { id: "status-dot", content: `● `, fg: dotColor, flexShrink }));
+    statusContainer.add(new TextRenderable(renderer, { id: "status-text", content: text + "  ", fg: C.textSecondary, flexShrink }));
   }
 
   function paneWidth(): number {
@@ -242,14 +259,13 @@ export function makeTranslateView(state: AppState, parent: BoxRenderable): View 
 
   let activeAbort: AbortController | null = null;
 
-  // A message can hold a whole HTTP response body. The cap keeps the hint and
-  // the panes on an 80x16 screen, and is well above the messages tl writes itself.
-  const MAX_ERROR_CHARS = 400;
-
   function showError(err: unknown) {
-    const full = (err instanceof TlError ? err.message : `Error: ${String(err)}`).replace(/\s+/g, " ").trim();
-    const message = full.length > MAX_ERROR_CHARS ? `${full.slice(0, MAX_ERROR_CHARS)}…` : full;
-    updateStatus(C.red, err instanceof TlError ? `${message} — ${err.hint}` : message, { wrap: true });
+    updateStatus(C.red, "Error");
+    errorText = (err instanceof TlError ? err.message : String(err)).trim();
+    layoutError();
+    errorHint.content = err instanceof TlError ? err.hint : "";
+    errorScroll.scrollTop = 0;
+    errorBox.visible = true;
   }
 
   // Read an image file to base64. On failure, set the error status (unless the
@@ -282,7 +298,7 @@ export function makeTranslateView(state: AppState, parent: BoxRenderable): View 
 
     for (const [side, lang] of [["source", sourceLang], ["target", targetLang]]) {
       if (isSupported(lang) || (side === "source" && lang === "auto")) continue;
-      showError(new TlError("INVALID_LANGUAGE", `Unsupported ${side} language: "${lang}"`, `Pick another one in the selector above, or fix defaults.${side}Lang in config.jsonc`));
+      showError(new TlError("INVALID_LANGUAGE", `Unsupported ${side} language: "${lang}"`, `Pick another one above, or fix defaults.${side}Lang in config.jsonc`));
       return;
     }
 
@@ -339,7 +355,7 @@ export function makeTranslateView(state: AppState, parent: BoxRenderable): View 
           // coverage when a term matched.
           const coverage = result.glossaryTerms > 0 ? `Coverage ${Math.round(result.glossaryCoverage * 100)}%  ·  ` : "";
           const status = `${coverage}${result.metadata.durationMs}ms`;
-          if (result.metadata.placeholderMismatch) updateStatus(C.amber, `Placeholders: not all kept  ·  ${status}`, { flexShrink: 0 });
+          if (result.metadata.placeholderMismatch) updateStatus(C.amber, `Placeholders: not all kept  ·  ${status}`, 0);
           else updateStatus(C.accent, status);
         })
         .catch((err: unknown) => {
