@@ -293,9 +293,9 @@ describe("translate status line", () => {
     expect(app.captureCharFrame()).toContain("END.png");
   });
 
-  it("keeps every character and space of a message that wraps inside a word", async () => {
+  it("keeps every character of a message that wraps inside a word", async () => {
     const app = await startApp({ sourceLang: "en", width: 80 });
-    // An odd offset, so the line breaks fall inside the emoji's surrogate pairs and next to the spaces.
+    // An odd offset, so the line breaks fall inside the emoji's surrogate pairs.
     const message = `Image not found: /tmp/x${"😀".repeat(70)}/two  spaces.png ${"y".repeat(70)}  ${"z".repeat(90)}  end`;
     app.session.adapter.translate = async () => {
       throw new TlError("IMAGE_NOT_FOUND", message, "The hint");
