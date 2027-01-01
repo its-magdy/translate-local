@@ -142,13 +142,20 @@ export function makeTranslateView(state: AppState, parent: BoxRenderable): View 
   });
   statusContainer.add(shortcuts);
 
+  const statusRow = new BoxRenderable(renderer, { id: "translate-status", flexDirection: "row" });
+  statusContainer.add(statusRow);
+
   // flexShrink 0 keeps the whole status on a narrow terminal, cutting the
-  // shortcuts instead.
-  function updateStatus(dotColor: string, text: string, flexShrink = 1) {
-    destroyById(statusContainer, "status-dot");
-    destroyById(statusContainer, "status-text");
-    statusContainer.add(new TextRenderable(renderer, { id: "status-dot", content: `● `, fg: dotColor, flexShrink }));
-    statusContainer.add(new TextRenderable(renderer, { id: "status-text", content: text + "  ", fg: C.textSecondary, flexShrink }));
+  // shortcuts instead. `wrap` gives the status its own lines, as many as it needs.
+  function updateStatus(dotColor: string, text: string, { flexShrink = 1, wrap = false } = {}) {
+    destroyById(statusRow, "status-dot");
+    destroyById(statusRow, "status-text");
+    statusContainer.flexDirection = wrap ? "column" : "row";
+    statusContainer.height = wrap ? "auto" : 1;
+    statusContainer.flexShrink = wrap ? 0 : 1;
+    statusRow.flexShrink = flexShrink;
+    statusRow.add(new TextRenderable(renderer, { id: "status-dot", content: `● `, fg: dotColor, flexShrink: wrap ? 0 : flexShrink }));
+    statusRow.add(new TextRenderable(renderer, { id: "status-text", content: text + "  ", fg: C.textSecondary, flexShrink }));
   }
 
   function paneWidth(): number {
@@ -235,8 +242,14 @@ export function makeTranslateView(state: AppState, parent: BoxRenderable): View 
 
   let activeAbort: AbortController | null = null;
 
+  // A message can hold a whole HTTP response body. The cap keeps the hint and
+  // the panes on an 80x24 screen, and is far above any message tl writes itself.
+  const MAX_ERROR_CHARS = 800;
+
   function showError(err: unknown) {
-    updateStatus(C.red, err instanceof TlError ? `${err.message} — ${err.hint}` : `Error: ${String(err)}`);
+    const full = (err instanceof TlError ? err.message : `Error: ${String(err)}`).replace(/\s+/g, " ").trim();
+    const message = full.length > MAX_ERROR_CHARS ? `${full.slice(0, MAX_ERROR_CHARS)}…` : full;
+    updateStatus(C.red, err instanceof TlError ? `${message} — ${err.hint}` : message, { wrap: true });
   }
 
   // Read an image file to base64. On failure, set the error status (unless the
@@ -321,7 +334,7 @@ export function makeTranslateView(state: AppState, parent: BoxRenderable): View 
           // coverage when a term matched.
           const coverage = result.glossaryTerms > 0 ? `Coverage ${Math.round(result.glossaryCoverage * 100)}%  ·  ` : "";
           const status = `${coverage}${result.metadata.durationMs}ms`;
-          if (result.metadata.placeholderMismatch) updateStatus(C.amber, `Placeholders: not all kept  ·  ${status}`, 0);
+          if (result.metadata.placeholderMismatch) updateStatus(C.amber, `Placeholders: not all kept  ·  ${status}`, { flexShrink: 0 });
           else updateStatus(C.accent, status);
         })
         .catch((err: unknown) => {

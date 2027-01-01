@@ -6,6 +6,7 @@ import { parseColor, type BoxRenderable, type SelectRenderable, type TextRendera
 import { createTestRenderer } from "@opentui/core/testing";
 import { configSchema } from "@translate-local/core/config";
 import { TranslationSession } from "@translate-local/core/session";
+import { TlError } from "@translate-local/shared/errors";
 import { mountApp } from "../index";
 import { C } from "../theme";
 
@@ -42,6 +43,14 @@ async function startApp({ sourceLang, terms = [], width = 120 }: { sourceLang?: 
     session,
     glossary,
     keys: t.mockInput,
+    /** Press Ctrl+T and wait until `text` is on the screen. */
+    pressTranslate: async (text: string) => {
+      t.mockInput.pressKey("t", { ctrl: true });
+      for (let i = 0; i < 100 && !t.captureCharFrame().includes(text); i++) {
+        await Bun.sleep(10);
+        await t.renderOnce();
+      }
+    },
     sourceText: () => find<TextareaRenderable>("translate-source").plainText,
     lang: (id: string) => find<SelectRenderable>(id).getSelectedOption()?.value,
     terms: () => glossary.list().map((e) => e.sourceTerm),
@@ -187,11 +196,7 @@ describe("translate status line", () => {
     // A matched term, so the line has coverage to show ("ar" is the default target).
     app.glossary.add({ sourceTerm: "Hi", targetTerm: "Salut", sourceLang: "en", targetLang: "ar" });
     await app.keys.typeText("Hi {name}");
-    app.keys.pressKey("t", { ctrl: true });
-    for (let i = 0; i < 100 && !app.captureCharFrame().includes("Coverage"); i++) {
-      await Bun.sleep(10);
-      await app.renderOnce();
-    }
+    await app.pressTranslate("Coverage");
     const line = app.captureCharFrame().split("\n").find((l) => l.includes("●")) ?? "";
     return { line, dot: app.statusDot() };
   }
@@ -207,5 +212,37 @@ describe("translate status line", () => {
     expect(line).toMatch(/● Coverage 100%  ·  \d+ms/);
     expect(line).not.toContain("Placeholders");
     expect(dot.equals(parseColor(C.accent))).toBe(true);
+  });
+
+  it.each([80, 120])("shows a whole error and its hint at %d columns, then one line again", async (width) => {
+    const app = await startApp({ sourceLang: "en", width });
+    const adapter = app.session.adapter.translate;
+    app.session.adapter.translate = async () => {
+      throw new TlError("ADAPTER_UNAVAILABLE", "Ollama is not reachable at http://127.0.0.1:1", "Ensure Ollama is running: ollama serve. Then press the translate shortcut again to retry the same text.");
+    };
+    await app.keys.typeText("hello");
+    await app.pressTranslate("retry the same text.");
+    const shown = app.captureCharFrame().replace(/\s+/g, " ");
+    expect(shown).toContain("● Ollama is not reachable at http://127.0.0.1:1 — Ensure Ollama is running: ollama serve. Then press the translate shortcut again to retry the same text.");
+    expect(shown).toContain("Ctrl+T translate · Tab switch · Ctrl+Q quit");
+    expect(app.statusDot().equals(parseColor(C.red))).toBe(true);
+
+    app.session.adapter.translate = adapter;
+    await app.pressTranslate("ms");
+    expect(app.captureCharFrame()).not.toContain("Ollama");
+    expect(app.captureCharFrame()).toMatch(/Ctrl\+Q quit *● \d+ms/);
+  });
+
+  it("keeps the hint and the panes on screen when the message holds a whole HTML page", async () => {
+    const app = await startApp({ sourceLang: "en", width: 80 });
+    app.session.adapter.translate = async () => {
+      throw new TlError("TRANSLATION_FAILED", `Ollama returned HTTP 404: ${"<p>\n  not found\n</p>\n".repeat(500)}`, "Check that the model is available: ollama list");
+    };
+    await app.keys.typeText("hello");
+    await app.pressTranslate("ollama list");
+    const frame = app.captureCharFrame();
+    expect(frame).toContain("● Ollama returned HTTP 404: <p> not found </p>");
+    expect(frame.replace(/\s+/g, " ")).toContain("… — Check that the model is available: ollama list");
+    expect(frame).toMatch(/^┌─ SOURCE .*\n│hello .*\n(│.*\n)*└.*\n Ctrl\+T translate/m);
   });
 });
