@@ -6,7 +6,7 @@ import {
   type CliRenderer,
 } from "@opentui/core";
 import type { GlossaryEntry } from "@translate-local/shared/types";
-import { isRtlLang, hasRtlChars } from "@translate-local/shared/utils/language";
+import { hasRtlChars } from "@translate-local/shared/utils/language";
 import type { AppState } from "../index";
 import type { View } from "./translate";
 import { makeLangPicker, destroyById } from "./widgets";
@@ -61,15 +61,16 @@ export function makeGlossaryView(state: AppState, parent: BoxRenderable): View {
 
   const termRow = new BoxRenderable(renderer, { id: "glossary-term-row", flexDirection: "row", height: 1, width: "100%" });
   formContainer.add(termRow);
-  termRow.add(new TextRenderable(renderer, { id: "src-label", content: "SRC ", fg: C.textMuted }));
+  // At 80 columns the row is too narrow for everything: the previews give way, never the labels.
+  termRow.add(new TextRenderable(renderer, { id: "src-label", content: "SRC ", fg: C.textMuted, flexShrink: 0 }));
   const srcInput = new InputRenderable(renderer, { id: "g-src-input", width: 20, placeholder: "source term" });
   termRow.add(srcInput);
-  const srcRtlPreview = new TextRenderable(renderer, { id: "g-src-rtl-preview", content: "", fg: C.textMuted, width: 22 });
+  const srcRtlPreview = new TextRenderable(renderer, { id: "g-src-rtl-preview", content: "", fg: C.textMuted, width: 22, flexShrink: 1, wrapMode: "none" });
   termRow.add(srcRtlPreview);
-  termRow.add(new TextRenderable(renderer, { id: "tgt-label", content: "  TGT ", fg: C.textMuted }));
+  termRow.add(new TextRenderable(renderer, { id: "tgt-label", content: "  TGT ", fg: C.textMuted, flexShrink: 0 }));
   const tgtInput = new InputRenderable(renderer, { id: "g-tgt-input", width: 20, placeholder: "target term" });
   termRow.add(tgtInput);
-  const rtlPreview = new TextRenderable(renderer, { id: "g-rtl-preview", content: "", fg: C.textMuted, width: 22 });
+  const rtlPreview = new TextRenderable(renderer, { id: "g-rtl-preview", content: "", fg: C.textMuted, width: 22, flexShrink: 1, wrapMode: "none" });
   termRow.add(rtlPreview);
 
   const langRow = new BoxRenderable(renderer, { id: "glossary-lang-row", flexDirection: "row", height: 1, width: "100%" });
@@ -93,10 +94,6 @@ export function makeGlossaryView(state: AppState, parent: BoxRenderable): View {
     content: "↑↓ navigate  ·  Ctrl+D delete  ·  Tab switch view  ·  Ctrl+Q quit  ",
     fg: C.textMuted,
   }));
-
-  function rtlReverse(text: string): string {
-    return [...text].reverse().join("");
-  }
 
   let selectedIdx = 0;
   let entries: GlossaryEntry[] = [];
@@ -140,9 +137,8 @@ export function makeGlossaryView(state: AppState, parent: BoxRenderable): View {
       });
       row.add(new TextRenderable(renderer, { id: `id-${e.id}`,  content: e.id.slice(0, 8), width: 10, fg: C.textMuted }));
       row.add(new TextRenderable(renderer, { id: `src-${e.id}`, content: e.sourceTerm, width: 20, fg: C.textPrimary }));
-      const isRtl = isRtlLang(e.targetLang);
-      const tgtDisplay = isRtl ? rtlReverse(e.targetTerm) : e.targetTerm;
-      row.add(new TextRenderable(renderer, { id: `tgt-${e.id}`, content: tgtDisplay, width: 20, fg: C.textPrimary }));
+      // The terminal applies BiDi itself, as on the Translate tab, so don't reverse.
+      row.add(new TextRenderable(renderer, { id: `tgt-${e.id}`, content: e.targetTerm, width: 20, fg: C.textPrimary }));
       row.add(new TextRenderable(renderer, { id: `lng-${e.id}`, content: `[${e.sourceLang}→${e.targetLang}]`, width: 12, fg: C.textSecondary }));
       listContainer.add(row);
     });
@@ -202,7 +198,7 @@ export function makeGlossaryView(state: AppState, parent: BoxRenderable): View {
     tgtInput.value = "";
     srcRtlPreview.content = "";
     rtlPreview.content = "";
-    tgtInput.blur();
+    srcInput.focus();
     refreshList();
   });
 
