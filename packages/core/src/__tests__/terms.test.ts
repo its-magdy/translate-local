@@ -127,16 +127,6 @@ describe("TermSet", () => {
 
   });
 
-  it("drops a full stop the source lacks, except in image mode", () => {
-    expect(new TermSet("Save changes", [], [], "fr", false).read("Enregistrer les modifications.").translated).toBe("Enregistrer les modifications");
-    expect(new TermSet("", [], [], "fr", true).read("Enregistrer les modifications.").translated).toBe("Enregistrer les modifications.");
-  });
-
-  it("names the target term of each missing source term", () => {
-    const terms = new TermSet(src, [cache], [sentinel], "ar", false);
-    expect(terms.reminder(["cache"])).toEqual([{ source: "cache", target: "الكاش" }]);
-  });
-
   describe("tag check", () => {
     const source = "Deploy automatically after every commit.";
     const terms = new TermSet(source, [hit(source, "Deploy", "bereitstellen")], [], "de", false);

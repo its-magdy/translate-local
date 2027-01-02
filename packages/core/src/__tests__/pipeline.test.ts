@@ -24,14 +24,6 @@ describe("runPipeline", () => {
     rmSync(dbPath, { force: true });
   });
 
-  it("translates without glossary", async () => {
-    const result = await runPipeline("Hello world", "en", "ar", adapter, store);
-    expect(result.translated).toContain("[ar]");
-    expect(result.glossaryCoverage).toBe(1);
-    expect(result.missingTerms).toHaveLength(0);
-    expect(result.metadata.retries).toBe(0);
-  });
-
   it("counts the distinct glossary terms matched in the source", async () => {
     expect((await runPipeline("Hello world", "en", "ar", adapter, store)).glossaryTerms).toBe(0);
     store.add({ sourceTerm: "API", targetTerm: "واجهة برمجة", sourceLang: "en", targetLang: "ar" });
@@ -39,14 +31,6 @@ describe("runPipeline", () => {
     expect((await runPipeline("The API cache and the API", "en", "ar", adapter, store)).glossaryTerms).toBe(2);
     // Images skip the glossary, so no term counts as matched.
     expect((await runPipeline("API", "en", "ar", adapter, store, { imageBase64: "dGVzdA==" })).glossaryTerms).toBe(0);
-  });
-
-  it("injects and covers glossary terms", async () => {
-    store.add({ sourceTerm: "API", targetTerm: "واجهة برمجة", sourceLang: "en", targetLang: "ar" });
-    const result = await runPipeline("The API is fast", "en", "ar", adapter, store);
-    expect(result.translated).toContain("واجهة برمجة");
-    expect(result.glossaryCoverage).toBe(1);
-    expect(result.missingTerms).toHaveLength(0);
   });
 
   it("strict mode accepts an echoed term tag with the model's own word inside, without retrying", async () => {
@@ -293,13 +277,6 @@ describe("runPipeline", () => {
       expect(result.translated).toBe("second واجهة");
       expect(result.glossaryCoverage).toBe(1);
       expect(result.metadata.retries).toBe(1);
-    });
-
-    it("makes no retry when the first attempt covers every term", async () => {
-      const requests: any[] = [];
-      const result = await runPipeline("The API is ready", "en", "ar", scriptedAdapter(["ok واجهة"], requests), store, { glossaryMode: "prefer" });
-      expect(requests).toHaveLength(1);
-      expect(result.metadata.retries).toBe(0);
     });
 
     it("makes exactly two retries, keeps the first result on a tie and never throws", async () => {

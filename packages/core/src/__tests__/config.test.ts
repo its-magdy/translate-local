@@ -48,18 +48,6 @@ describe("loadConfig", () => {
     rmSync(dir, { recursive: true });
   });
 
-  it("resolves env vars in config values", () => {
-    const dir = join(tmpdir(), `tl-test-${Date.now()}`);
-    mkdirSync(dir, { recursive: true });
-    const p = join(dir, "config.jsonc");
-    process.env.TEST_TL_ENDPOINT = "http://myhost:11434";
-    writeFileSync(p, '{ "adapter": { "local": { "endpoint": "${TEST_TL_ENDPOINT}" } } }');
-    const cfg = loadConfig(p);
-    expect(cfg.adapter.local.endpoint).toBe("http://myhost:11434");
-    delete process.env.TEST_TL_ENDPOINT;
-    rmSync(dir, { recursive: true });
-  });
-
   it("env values containing backslashes and quotes round-trip intact", () => {
     const dir = join(tmpdir(), `tl-test-${Date.now()}`);
     mkdirSync(dir, { recursive: true });

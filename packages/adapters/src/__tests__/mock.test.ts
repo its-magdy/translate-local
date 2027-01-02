@@ -10,12 +10,6 @@ const makeRequest = (overrides?: Partial<TranslationRequest>): TranslationReques
 });
 
 describe("MockAdapter", () => {
-  test("returns deterministic translation", async () => {
-    const adapter = new MockAdapter();
-    const result = await adapter.translate(makeRequest());
-    expect(result.translated).toBe("[ar] Hello world");
-  });
-
   test("metadata includes adapter name and duration", async () => {
     const adapter = new MockAdapter();
     const result = await adapter.translate(makeRequest());

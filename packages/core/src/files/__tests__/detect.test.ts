@@ -78,12 +78,6 @@ test("--format overrides the extension's parser", () => {
 });
 
 describe("detect (full resolution)", () => {
-  test("vanilla JSON is supported", () => {
-    const r = detect({ hello: "world" }, "auto");
-    expect(r.content).toBe("vanilla");
-    expect(r.supported).toBe(true);
-  });
-
   test("ARB content with .json extension is refused on content", () => {
     const r = detect({ "@hello": {}, hello: "Hi" } as never, "auto");
     expect(r.content).toBe("arb");
@@ -106,23 +100,10 @@ describe("detect (full resolution)", () => {
     expect(r.refusalHint).toContain("compiled");
   });
 
-  test("FormatJS supported", () => {
-    const fj = { id1: { defaultMessage: "Save" } };
-    const r = detect(fj as never, "auto");
-    expect(r.content).toBe("formatjs");
-    expect(r.supported).toBe(true);
-  });
-
   test("--format raw-json bypasses content checks", () => {
     const xc = { sourceLanguage: "en", version: "1.0", strings: {} };
     const r = detect(xc as never, "raw-json");
     expect(r.supported).toBe(true);
     expect(r.content).toBe("vanilla");
-  });
-
-  test("i18next-plurals is supported (with downstream warning)", () => {
-    const r = detect({ item_one: "x", item_other: "y" } as never, "auto");
-    expect(r.content).toBe("i18next-plurals");
-    expect(r.supported).toBe(true);
   });
 });

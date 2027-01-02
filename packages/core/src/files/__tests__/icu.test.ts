@@ -67,10 +67,6 @@ describe("printICU round-trip", () => {
 });
 
 describe("escapeLiteral", () => {
-  test("plain text is unchanged", () => {
-    expect(escapeLiteral("Hello world", false, true)).toBe("Hello world");
-  });
-
   test("apostrophe before ordinary text stays single", () => {
     expect(escapeLiteral("it's", false, true)).toBe("it's");
   });

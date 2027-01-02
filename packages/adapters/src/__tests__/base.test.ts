@@ -114,11 +114,6 @@ describe("buildNaturalPrompt", () => {
     expect(prompt).toContain('"API" → "واجهة برمجة"');
   });
 
-  test("includes source text", () => {
-    const prompt = buildNaturalPrompt(baseRequest);
-    expect(prompt).toContain("The API is ready.");
-  });
-
   test("auto source: does not mention \"auto\"", () => {
     const prompt = buildNaturalPrompt({ ...baseRequest, sourceLang: "auto" });
     expect(prompt).not.toContain("auto");

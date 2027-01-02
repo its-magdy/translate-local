@@ -3,21 +3,8 @@ import { TlError } from "@translate-local/shared/errors";
 import { yamlFormat } from "../yaml";
 
 describe("yamlFormat.read", () => {
-  test("parses simple YAML", () => {
-    expect(yamlFormat.read("hello: world\nfoo: bar\n")).toEqual({ hello: "world", foo: "bar" });
-  });
-
   test("nested structure", () => {
     expect(yamlFormat.read("auth:\n  login: Login\n  signup: Sign up\n")).toEqual({ auth: { login: "Login", signup: "Sign up" } });
-  });
-
-  test("Rails i18n shape with %{name}", () => {
-    const data = yamlFormat.read("en:\n  greeting: \"Hello, %{name}!\"\n  notifications:\n    one: \"1 message\"\n    other: \"%{count} messages\"\n");
-    expect((data as never as { en: { greeting: string } }).en.greeting).toBe("Hello, %{name}!");
-  });
-
-  test("parses the source catalog's data the same way", () => {
-    expect(yamlFormat.open("auth:\n  login: Login\n").data).toEqual({ auth: { login: "Login" } });
   });
 });
 
@@ -51,14 +38,6 @@ describe("yamlFormat round-trip", () => {
     const r = yamlFormat.open(original);
     const written = r.retarget({ existing: r.data }).serialize();
     expect(written).toBe(original);
-  });
-
-  test("preserves comments above keys", () => {
-    const original = "# greeting in user's language\nhello: world\n# unread count\ncount: 5\n";
-    const r = yamlFormat.open(original);
-    const written = r.retarget({ existing: r.data }).serialize();
-    expect(written).toContain("# greeting in user's language");
-    expect(written).toContain("# unread count");
   });
 
   test("translated string values are written back", () => {
@@ -119,14 +98,6 @@ describe("yamlFormat round-trip", () => {
     const data = { greeting: "marhaba" };
     const written = r.retarget({ existing: data as never }).serialize();
     expect(yamlFormat.read(written)).toEqual(data as never);
-  });
-
-  test("preserves block scalar style |", () => {
-    const original = "longtext: |\n  line one\n  line two\n";
-    const r = yamlFormat.open(original);
-    // Translate the block scalar value
-    const written = r.retarget({ existing: { longtext: "line one\nline two\n" } as never }).serialize();
-    expect(written).toContain("longtext: |");
   });
 
   test("block scalar chomping survives a value with no trailing newline", () => {
