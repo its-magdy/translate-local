@@ -13,8 +13,6 @@
   "keywords": ["translation", "glossary", "pipeline", "localization"],
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./pipeline": "./src/pipeline.ts",
     "./glossary": "./src/glossary.ts",
     "./context": "./src/context.ts",
     "./config": "./src/config.ts",

@@ -7,7 +7,6 @@ export type JsonMeta = {
   indent: string;
   trailingNewline: boolean;
   eol: "\n" | "\r\n";
-  hadBOM: boolean;
 };
 
 export function detectIndent(text: string): string {
@@ -25,14 +24,12 @@ export function detectEol(text: string): "\n" | "\r\n" {
 }
 
 function parse(raw: string): { data: JsonValue; meta: JsonMeta; text: string } {
-  const hadBOM = raw.startsWith(BOM);
-  const text = hadBOM ? raw.slice(1) : raw;
+  const text = raw.startsWith(BOM) ? raw.slice(1) : raw;
   const data = JSON.parse(text) as JsonValue;
   const meta: JsonMeta = {
     indent: detectIndent(text),
     trailingNewline: text.endsWith("\n") || text.endsWith("\r\n"),
     eol: detectEol(text),
-    hadBOM,
   };
   return { data, meta, text };
 }

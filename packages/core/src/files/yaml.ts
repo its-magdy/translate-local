@@ -8,7 +8,7 @@ import type { JsonValue } from "./walk";
 import { detectEol } from "./json";
 import { sourceCatalog, type CatalogFormat } from "./catalog";
 import type { RootLocaleRename } from "./locale-root";
-import { regenerateYamlPlurals } from "./i18next";
+import { keyString, regenerateYamlPlurals } from "./i18next";
 
 type YamlMeta = {
   indent: number;
@@ -93,13 +93,7 @@ function parse(raw: string): { data: JsonValue; doc: Document.Parsed; meta: Yaml
     );
   }
 
-  let doc: Document.Parsed;
-  try {
-    doc = parseDocument(raw, { version: "1.2", prettyErrors: true });
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    throw new TlError("FILE_PARSE_FAILED", `YAML parse failed: ${msg}`, "Validate with `yq .` first.", err);
-  }
+  const doc = parseDocument(raw);
 
   if (doc.errors.length > 0) {
     const messages = doc.errors.map((e) => e.message).join("; ");
@@ -194,10 +188,6 @@ function applyValue(doc: Document.Parsed, node: unknown, value: JsonValue): unkn
   }
   m.items = items;
   return node;
-}
-
-function keyString(key: unknown): string {
-  return isScalar(key) ? String((key as Scalar).value) : String(key);
 }
 
 /** Rename the root pair's key in place so its comments and styles survive. */

@@ -1,5 +1,5 @@
 import { describe, test, expect } from "bun:test";
-import { detect, detectContentFormat, parseFormatFromExt } from "../detect";
+import { detect, detectContentFormat, parseFormatFromExt, resolveParseFormat } from "../detect";
 
 describe("parseFormatFromExt", () => {
   test(".json", () => {
@@ -73,23 +73,19 @@ describe("detectContentFormat", () => {
   });
 });
 
+test("--format overrides the extension's parser", () => {
+  expect(resolveParseFormat(".txt", "yaml")).toBe("yaml");
+});
+
 describe("detect (full resolution)", () => {
   test("vanilla JSON is supported", () => {
-    const r = detect(".json", { hello: "world" }, "auto");
-    expect(r.parse).toBe("json");
+    const r = detect({ hello: "world" }, "auto");
     expect(r.content).toBe("vanilla");
     expect(r.supported).toBe(true);
   });
 
-  test("ARB is refused", () => {
-    const r = detect(".arb", { "@hello": {}, hello: "Hi" } as never, "auto");
-    // .arb extension isn't recognized; content detection still runs because parse defaults to json via override
-    // Actually .arb returns null from parseFormatFromExt → unsupported extension
-    expect(r.supported).toBe(false);
-  });
-
   test("ARB content with .json extension is refused on content", () => {
-    const r = detect(".json", { "@hello": {}, hello: "Hi" } as never, "auto");
+    const r = detect({ "@hello": {}, hello: "Hi" } as never, "auto");
     expect(r.content).toBe("arb");
     expect(r.supported).toBe(false);
     expect(r.refusalHint).toContain("Flutter ARB");
@@ -97,7 +93,7 @@ describe("detect (full resolution)", () => {
 
   test("xcstrings refused", () => {
     const xc = { sourceLanguage: "en", version: "1.0", strings: {} };
-    const r = detect(".json", xc as never, "auto");
+    const r = detect(xc as never, "auto");
     expect(r.content).toBe("xcstrings");
     expect(r.supported).toBe(false);
   });
@@ -105,40 +101,27 @@ describe("detect (full resolution)", () => {
   test("compiled FormatJS (AST arrays) refused", () => {
     const compiled = { greeting: [{ type: 0, value: "Hello " }, { type: 1, value: "name" }] };
     expect(detectContentFormat(compiled as never)).toBe("formatjs-compiled");
-    const r = detect(".json", compiled as never, "auto");
+    const r = detect(compiled as never, "auto");
     expect(r.supported).toBe(false);
     expect(r.refusalHint).toContain("compiled");
   });
 
   test("FormatJS supported", () => {
     const fj = { id1: { defaultMessage: "Save" } };
-    const r = detect(".json", fj as never, "auto");
+    const r = detect(fj as never, "auto");
     expect(r.content).toBe("formatjs");
     expect(r.supported).toBe(true);
   });
 
   test("--format raw-json bypasses content checks", () => {
     const xc = { sourceLanguage: "en", version: "1.0", strings: {} };
-    const r = detect(".json", xc as never, "raw-json");
+    const r = detect(xc as never, "raw-json");
     expect(r.supported).toBe(true);
-    expect(r.raw).toBe(true);
     expect(r.content).toBe("vanilla");
   });
 
-  test("--format yaml override", () => {
-    const r = detect(".txt", { a: "b" }, "yaml");
-    expect(r.parse).toBe("yaml");
-    expect(r.supported).toBe(true);
-  });
-
-  test("unknown extension without override is refused", () => {
-    const r = detect(".xliff", { a: "b" }, "auto");
-    expect(r.supported).toBe(false);
-    expect(r.refusalHint).toContain("Unsupported extension");
-  });
-
   test("i18next-plurals is supported (with downstream warning)", () => {
-    const r = detect(".json", { item_one: "x", item_other: "y" } as never, "auto");
+    const r = detect({ item_one: "x", item_other: "y" } as never, "auto");
     expect(r.content).toBe("i18next-plurals");
     expect(r.supported).toBe(true);
   });

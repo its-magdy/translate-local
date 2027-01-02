@@ -52,22 +52,6 @@ describe("walkLeaves", () => {
     expect(collect(null as unknown as JsonValue)).toEqual([]);
   });
 
-  test("setter mutates the original tree", () => {
-    const obj = { greeting: "hello", nested: { count: "two" } };
-    for (const leaf of walkLeaves(obj)) {
-      leaf.set(leaf.value.toUpperCase());
-    }
-    expect(obj).toEqual({ greeting: "HELLO", nested: { count: "TWO" } });
-  });
-
-  test("setter mutates array elements at the right index", () => {
-    const obj = { items: ["a", "b", "c"] };
-    for (const leaf of walkLeaves(obj)) {
-      if (leaf.value === "b") leaf.set("B");
-    }
-    expect(obj).toEqual({ items: ["a", "B", "c"] });
-  });
-
   test("deep nesting up to 64 levels works", () => {
     let obj: JsonValue = "deep";
     for (let i = 0; i < 60; i++) {

@@ -58,12 +58,7 @@ export function containsICUBranching(text: string): boolean {
 }
 
 export function extract(text: string): Placeholder[] {
-  const out: Placeholder[] = [];
-  let i = 0;
-  for (const m of text.matchAll(COMBINED)) {
-    out.push({ raw: m[0], index: i++ });
-  }
-  return out;
+  return mask(text).placeholders;
 }
 
 export function mask(text: string): { masked: string; placeholders: Placeholder[] } {

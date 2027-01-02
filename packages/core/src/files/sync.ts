@@ -102,19 +102,11 @@ export function pruneTarget(sourceRoot: JsonValue, targetRoot: JsonValue): (stri
 }
 
 function needsTranslation(value: JsonValue | undefined): boolean {
-  if (value === undefined) return true;
-  if (value === null) return true;
-  if (typeof value !== "string") return false;
-  if (value.length === 0) return true;
-  if (value.trim().length === 0) return true;
-  return false;
+  return value == null || (typeof value === "string" && value.trim() === "");
 }
 
 function makeTargetSetter(targetRoot: JsonValue, path: (string | number)[]): (next: string) => void {
   return (next: string) => {
-    if (path.length === 0) {
-      throw new Error("Cannot set root value via sync setter");
-    }
     let cur: JsonValue = targetRoot;
     for (let i = 0; i < path.length - 1; i++) {
       const seg = path[i];

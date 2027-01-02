@@ -9,63 +9,36 @@ export type JsonValue =
 export type Leaf = {
   path: (string | number)[];
   value: string;
-  set: (next: string) => void;
 };
+
+export function isMap(v: JsonValue | undefined): v is { [k: string]: JsonValue } {
+  return v !== null && typeof v === "object" && !Array.isArray(v);
+}
 
 const MAX_DEPTH = 64;
 
-type Frame = {
-  node: JsonValue;
-  path: (string | number)[];
-  depth: number;
-  setter?: (v: string) => void;
-};
-
 export function* walkLeaves(root: JsonValue): Generator<Leaf> {
-  const stack: Frame[] = [{ node: root, path: [], depth: 0 }];
+  const stack: { node: JsonValue; path: (string | number)[] }[] = [{ node: root, path: [] }];
 
   while (stack.length > 0) {
-    const f = stack.pop()!;
+    const { node, path } = stack.pop()!;
 
-    if (f.depth > MAX_DEPTH) {
-      throw new Error(`File-translate: nesting exceeds maximum depth ${MAX_DEPTH} at path ${f.path.join(".")}`);
+    if (path.length > MAX_DEPTH) {
+      throw new Error(`File-translate: nesting exceeds maximum depth ${MAX_DEPTH} at path ${path.join(".")}`);
     }
 
-    if (typeof f.node === "string" && f.setter) {
-      yield { path: f.path, value: f.node, set: f.setter };
+    if (typeof node === "string" && path.length > 0) {
+      yield { path, value: node };
       continue;
     }
 
-    if (f.node === null || typeof f.node !== "object") continue;
+    if (node === null || typeof node !== "object") continue;
 
     // Push children in reverse so pop visits them in source order.
-    if (Array.isArray(f.node)) {
-      const arr = f.node;
-      for (let i = arr.length - 1; i >= 0; i--) {
-        const idx = i;
-        stack.push({
-          node: arr[idx],
-          path: [...f.path, idx],
-          depth: f.depth + 1,
-          setter: (v: string) => {
-            arr[idx] = v;
-          },
-        });
-      }
+    if (Array.isArray(node)) {
+      for (let i = node.length - 1; i >= 0; i--) stack.push({ node: node[i], path: [...path, i] });
     } else {
-      const obj = f.node as { [k: string]: JsonValue };
-      const keys = Object.keys(obj);
-      for (let i = keys.length - 1; i >= 0; i--) {
-        const key = keys[i];
-        stack.push({
-          node: obj[key],
-          path: [...f.path, key],
-          depth: f.depth + 1,
-          setter: (v: string) => {
-            obj[key] = v;
-          },
-        });
-      }
+      for (const key of Object.keys(node).reverse()) stack.push({ node: node[key], path: [...path, key] });
     }
   }
 }

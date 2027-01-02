@@ -458,14 +458,8 @@ export class ContextStore {
 
   // Returns subfolders that couldn't be read and were skipped.
   private _indexSource(sourceId: string, dirPath: string): string[] {
-    const files: string[] = [];
     const skipped: string[] = [];
-    for (const f of walkDir(dirPath, skipped)) files.push(f);
-
-    if (files.length === 0) {
-      this.db.run(`UPDATE context_sources SET indexed_at = ?, file_count = 0, index_version = ? WHERE id = ?`, [new Date().toISOString(), CONTEXT_INDEX_VERSION, sourceId]);
-      return skipped;
-    }
+    const files = [...walkDir(dirPath, skipped)];
 
     // Pass 1: build per-file term frequencies and document frequency. Only the
     // frequencies and a 500-char snippet are kept — holding every file's full
