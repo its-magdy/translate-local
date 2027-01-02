@@ -7,7 +7,6 @@ interface OllamaGenerateRequest {
   model: string;
   prompt: string;
   stream: boolean;
-  system?: string;
   images?: string[];
   keep_alive?: number;
 }
@@ -72,7 +71,7 @@ export class TranslateGemmaLocalAdapter implements Adapter {
     timedOut: () => boolean
   ): Promise<AdapterResponse> {
     const start = Date.now();
-    const { prompt, system } = buildStructuredPrompt(request);
+    const { prompt } = buildStructuredPrompt(request);
 
     let response: Response;
     try {
@@ -86,7 +85,6 @@ export class TranslateGemmaLocalAdapter implements Adapter {
           // reset on received bytes, and a non-streamed body arrives all at once
           // after generation finishes.
           stream: true,
-          ...(system ? { system } : {}),
           ...(request.imageBase64 ? { images: [request.imageBase64] } : {}),
         } satisfies OllamaGenerateRequest),
         signal,

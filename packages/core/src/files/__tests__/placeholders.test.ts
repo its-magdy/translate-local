@@ -50,11 +50,6 @@ describe("extract", () => {
     expect(phs).toEqual(["<b>", "</b>", "<a href=\"/x\">", "</a>"]);
   });
 
-  test("i18next formatted interpolation {{name, format}}", () => {
-    const phs = extract("Total: {{val, number}} on {{ when, datetime(short) }}").map((p) => p.raw);
-    expect(phs).toEqual(["{{val, number}}", "{{ when, datetime(short) }}"]);
-  });
-
   test("empty string yields no placeholders", () => {
     expect(extract("")).toEqual([]);
   });

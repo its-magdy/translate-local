@@ -178,7 +178,7 @@ export function regenerateI18nextPlurals(root: JsonValue, sourceLang: string, ta
   return { data: visit(root, []), hints, unresolved: state.unresolved, loneOther };
 }
 
-const keyString = (pair: Pair): string => (isScalar(pair.key) ? String((pair.key as Scalar).value) : String(pair.key));
+export const keyString = (key: unknown): string => String(isScalar(key) ? key.value : key);
 
 /**
  * Apply the same rewrite to the YAML source document the output is written onto,
@@ -198,11 +198,11 @@ export function regenerateYamlPlurals(doc: Document.Parsed, sourceLang: string, 
     if (!isMap(node)) return;
     const map = node as YAMLMap;
     const pairs = map.items as Pair[];
-    const byKey = new Map(pairs.map((p) => [keyString(p), p]));
+    const byKey = new Map(pairs.map((p) => [keyString(p.key), p]));
     const plan = planKeys(
       pairs.map((p) => {
         const v = isScalar(p.value) ? (p.value as Scalar).value : undefined;
-        return { key: keyString(p), text: typeof v === "string" ? v : undefined };
+        return { key: keyString(p.key), text: typeof v === "string" ? v : undefined };
       }),
       langs,
       state,

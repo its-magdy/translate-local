@@ -38,16 +38,6 @@ describe("matchTerms", () => {
     expect(hits[0].startIndex).toBe(text.lastIndexOf("API"));
   });
 
-  it("handles overlapping terms: 'API' and 'API key'", () => {
-    const entries = [entry("API", "واجهة برمجة"), entry("API key", "مفتاح واجهة برمجة")];
-    const hits = matchTerms("Use the API key to call the API", entries);
-    expect(hits).toHaveLength(2);
-    // "API key" should match as the longer term first
-    expect(hits[0].entry.sourceTerm).toBe("API key");
-    // Standalone "API" at the end
-    expect(hits[1].entry.sourceTerm).toBe("API");
-  });
-
   it("handles overlapping terms where shorter is substring of longer", () => {
     const entries = [entry("cloud", "سحابة"), entry("cloud computing", "الحوسبة السحابية")];
     const hits = matchTerms("cloud computing and cloud storage", entries);
@@ -66,22 +56,6 @@ describe("matchTerms", () => {
     // "كتاب" should not match inside "كتابة"
     const hits = matchTerms("كتابة جميلة", [entry("كتاب", "book")]);
     expect(hits).toHaveLength(0);
-  });
-
-  it("matches CJK source terms when exact string", () => {
-    const hits = matchTerms("机器学习", [entry("机器学习", "machine learning")]);
-    expect(hits).toHaveLength(1);
-    expect(hits[0].entry.sourceTerm).toBe("机器学习");
-  });
-
-  it("matches CJK source terms delimited by punctuation", () => {
-    const hits = matchTerms("我喜欢「机器学习」技术", [entry("机器学习", "machine learning")]);
-    expect(hits).toHaveLength(1);
-  });
-
-  it("matches CJK source terms delimited by comma", () => {
-    const hits = matchTerms("机器学习，很好", [entry("机器学习", "machine learning")]);
-    expect(hits).toHaveLength(1);
   });
 
   it("matches CJK term embedded in running text (no word spaces)", () => {

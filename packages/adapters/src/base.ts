@@ -91,7 +91,7 @@ export function buildRepairPrompt(request: TranslationRequest): string {
 }
 
 // translategemma ignores the system field for translation tasks — all instructions go in the prompt.
-export function buildStructuredPrompt(request: TranslationRequest): { prompt: string; system?: string } {
+export function buildStructuredPrompt(request: TranslationRequest): { prompt: string } {
   if (request.repairTerms) return { prompt: buildRepairPrompt(request) };
   const src = langLabel(request.sourceLang);
   const tgt = langLabel(request.targetLang);

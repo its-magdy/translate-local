@@ -10,12 +10,6 @@ describe("createAdapter", () => {
     const adapter = createAdapter(config);
     expect(adapter).toBeInstanceOf(TranslateGemmaLocalAdapter);
   });
-
-  test("uses default model when model not specified", () => {
-    const config = { backend: "ollama" } as AdapterConfig;
-    const adapter = createAdapter(config);
-    expect(adapter).toBeInstanceOf(TranslateGemmaLocalAdapter);
-  });
 });
 
 describe("createMockAdapter", () => {

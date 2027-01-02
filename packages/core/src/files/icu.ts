@@ -401,10 +401,6 @@ function signature(els: MessageFormatElement[], out = new Set<string>()): Set<st
         for (const opt of Object.values(el.options)) signature(opt.value, out);
         break;
       }
-      case TYPE.tag:
-        out.add(`tag:${el.value}`);
-        signature(el.children, out);
-        break;
       default:
         out.add(`${TYPE[el.type]}:${el.value}`);
     }
@@ -421,13 +417,7 @@ function signature(els: MessageFormatElement[], out = new Set<string>()): Set<st
 const DIGIT_FORMATS: Intl.NumberFormat[] = [
   "latn", "arab", "arabext", "beng", "deva", "fullwide", "gujr", "guru", "khmr",
   "knda", "laoo", "mlym", "mymr", "orya", "tamldec", "telu", "thai", "tibt",
-].flatMap((nu) => {
-  try {
-    return [new Intl.NumberFormat(`en-u-nu-${nu}`, { useGrouping: false, maximumFractionDigits: 20 })];
-  } catch {
-    return [];
-  }
-});
+].map((nu) => new Intl.NumberFormat(`en-u-nu-${nu}`, { useGrouping: false, maximumFractionDigits: 20 }));
 const DIGIT_VALUES = new Map<string, string>(
   DIGIT_FORMATS.flatMap((f) => Array.from({ length: 10 }, (_, d) => [f.format(d), String(d)] as [string, string])),
 );

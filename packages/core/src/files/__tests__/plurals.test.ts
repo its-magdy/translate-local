@@ -79,8 +79,6 @@ describe("pluralSample", () => {
 describe("sampleRegex", () => {
   test("matches ASCII and locale-formatted numbers as whole tokens", () => {
     expect("3 ملفات".match(sampleRegex(3, "ar"))?.length).toBe(1);
-    expect("1,5 файла".match(sampleRegex(1.5, "ru"))?.length).toBe(1);
-    expect("1.5 файла".match(sampleRegex(1.5, "ru"))?.length).toBe(1);
     expect("۳ فایل".match(sampleRegex(3, "fa"))?.length).toBe(1);
   });
 

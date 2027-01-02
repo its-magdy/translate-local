@@ -17,7 +17,7 @@ import { planLeaf, translateLeaf, strictError, isCancelled, type LeafOutcome, ty
 import { rebaseLocaleRoot, type RootLocaleRename } from "./locale-root";
 import { inferOutputPath, inferSourceLocale } from "./locale-path";
 import { pathKey } from "./i18next";
-import { walkLeaves, type JsonValue } from "./walk";
+import { isMap, walkLeaves, type JsonValue } from "./walk";
 
 export type FileTranslateOptions = {
   sourcePath: string;
@@ -173,10 +173,6 @@ function sameFile(sourcePath: string, outPath: string): boolean {
   return a === b;
 }
 
-function isMap(v: JsonValue): v is { [k: string]: JsonValue } {
-  return v !== null && typeof v === "object" && !Array.isArray(v);
-}
-
 function countValues(node: JsonValue): number {
   if (node === null || typeof node !== "object") return 1;
   const children = Array.isArray(node) ? node : Object.values(node);
@@ -300,12 +296,12 @@ export async function translateFile(opts: FileTranslateOptions): Promise<FileTra
   }
 
   const sourceData = sourceCatalog.data;
-  const detected = detect(ext, sourceData, format);
+  const detected = detect(sourceData, format);
   if (!detected.supported) {
     throw new TlError(
       "FILE_INVALID_FORMAT",
       `Unsupported format: ${detected.content}`,
-      detected.refusalHint ?? "Format not supported in v1.",
+      detected.refusalHint!,
     );
   }
 

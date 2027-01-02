@@ -8,9 +8,6 @@ import { join } from "path";
 import { tmpdir } from "os";
 import { TlError } from "@translate-local/shared/errors";
 
-// MockAdapter + temp SQLite only — no Ollama needed, so this suite runs by
-// default. Gating it behind TEST_INTEGRATION hid every pipeline regression
-// (retries, streaming contract, image mode) from plain `bun run test`.
 describe("runPipeline", () => {
   let dbPath: string;
   let store: GlossaryStore;
@@ -45,10 +42,6 @@ describe("runPipeline", () => {
         calls++;
         return {
           translated: 'Erstellen Sie eine neue <term translation="Zweig">Abteilung</term> für diese Funktion.',
-          sourceLang: req.sourceLang,
-          targetLang: req.targetLang,
-          glossaryCoverage: 1,
-          missingTerms: [],
           metadata: { adapter: "echo-wrong-inner", durationMs: 0, retries: 0 },
         };
       },
@@ -71,10 +64,6 @@ describe("runPipeline", () => {
         capturedRequest = req;
         return {
           translated: "[image] result",
-          sourceLang: req.sourceLang,
-          targetLang: req.targetLang,
-          glossaryCoverage: 1,
-          missingTerms: [],
           metadata: { adapter: "capturing", durationMs: 0, retries: 0 },
         };
       },
@@ -261,10 +250,6 @@ describe("runPipeline", () => {
           onCall?.();
           return {
             translated: outputs[Math.min(requests.length, outputs.length) - 1],
-            sourceLang: req.sourceLang,
-            targetLang: req.targetLang,
-            glossaryCoverage: 1,
-            missingTerms: [],
             metadata: { adapter: "scripted", durationMs: 0, retries: 0 },
           };
         },

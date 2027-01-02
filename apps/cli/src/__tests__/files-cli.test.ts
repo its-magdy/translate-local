@@ -20,16 +20,9 @@ function run(args: string[], env?: Record<string, string>): { stdout: string; st
 
 describe("tl translate --file", () => {
   let dir: string;
-  let configPath: string;
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "tl-files-cli-"));
-    configPath = join(dir, "config.jsonc");
-    writeFileSync(configPath, JSON.stringify({
-      adapter: { backend: "local" },
-      glossary: { dbPath: join(dir, "g.db") },
-      context: { dbPath: join(dir, "c.db") },
-    }));
   });
 
   afterEach(() => {

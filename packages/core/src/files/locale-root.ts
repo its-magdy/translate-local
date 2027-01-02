@@ -5,7 +5,7 @@
 // to the target locale (the YAML format renames the key in its document).
 
 import { TlError } from "@translate-local/shared/errors";
-import type { JsonValue } from "./walk";
+import { isMap, type JsonValue } from "./walk";
 
 export type RootLocaleRename = { from: string; to: string };
 
@@ -16,10 +16,6 @@ type JsonObject = { [k: string]: JsonValue };
 function sameLocale(a: string, b: string): boolean {
   const norm = (s: string) => s.toLowerCase().replace(/_/g, "-");
   return norm(a) === norm(b);
-}
-
-function isObject(v: JsonValue | undefined): v is JsonObject {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
 function findLocaleKey(obj: JsonObject, locale: string): string | undefined {
@@ -41,16 +37,16 @@ export function rebaseLocaleRoot(
   sourceLocale: string | undefined,
   targetLocale: string,
 ): { source: JsonValue; rename: RootLocaleRename; warning?: string } | null {
-  if (!sourceLocale || !isObject(source)) return null;
+  if (!sourceLocale || !isMap(source)) return null;
   const keys = Object.keys(source);
-  if (keys.length !== 1 || !sameLocale(keys[0], sourceLocale) || !isObject(source[keys[0]])) return null;
+  if (keys.length !== 1 || !sameLocale(keys[0], sourceLocale) || !isMap(source[keys[0]])) return null;
   const from = keys[0];
 
   // Keep the existing target's spelling (fr_FR vs fr-FR) so a sync never adds a
   // second root next to the one already there.
   let to = targetLocale;
   let warning: string | undefined;
-  if (isObject(existingTarget)) {
+  if (isMap(existingTarget)) {
     const existing = findLocaleKey(existingTarget, targetLocale);
     if (existing !== undefined) {
       to = existing;

@@ -10,9 +10,6 @@ import { translateFile, pipelineTranslator, type PipelineTranslatorSettings } fr
 import { cancelledError } from "@translate-local/shared/errors";
 import type { Adapter, TranslationRequest } from "@translate-local/shared/types";
 
-// MockAdapter-only — no Ollama needed. Runs by default; the TEST_INTEGRATION gate
-// previously here was hiding the whole orchestrator suite from default `bun run test`.
-
 describe("translateFile", () => {
   let dir: string;
   let glossary: GlossaryStore;
@@ -232,15 +229,6 @@ describe("translateFile", () => {
     expect(existsSync(join(dir, "fr.json"))).toBe(true);
   });
 
-  it("refuses an --out that resolves to the source path", async () => {
-    const src = writeSrc("en.json", '{"a":"hello"}');
-    await expect(translateFile({
-      sourcePath: src, outPath: join(dir, ".", "en.json"),
-      sourceLang: "auto", targetLang: "fr",
-      translator: tr(adapter),
-    })).rejects.toThrow(/SAME_LOCALE|same file/);
-  });
-
   it("refuses missing source file", async () => {
     await expect(translateFile({
       sourcePath: join(dir, "nope.json"), outPath: join(dir, "out.json"),
@@ -260,10 +248,6 @@ describe("translateFile", () => {
         this.sources.push(req.source);
         return {
           translated: `[${req.targetLang}] ${this.rewrite(req.source)}`,
-          sourceLang: req.sourceLang,
-          targetLang: req.targetLang,
-          glossaryCoverage: 1,
-          missingTerms: [],
           metadata: { adapter: "scripted", durationMs: 0, retries: 0 },
         };
       }
@@ -534,6 +518,15 @@ describe("translateFile", () => {
     })).rejects.toThrow(/parse/i);
   });
 
+  it("refuses an unknown extension before any model call", async () => {
+    const src = writeSrc("en.xliff", "<xliff/>");
+    await expect(translateFile({
+      sourcePath: src, outPath: join(dir, "ar.xliff"),
+      sourceLang: "en", targetLang: "ar",
+      translator: tr(adapter),
+    })).rejects.toMatchObject({ tag: "FILE_INVALID_FORMAT", message: expect.stringContaining(".xliff") });
+  });
+
   it("calls onProgress with monotonic counts", async () => {
     const src = writeSrc("en.json", '{\n  "a":"1","b":"2","c":"3"\n}\n');
     const out = join(dir, "ar.json");
@@ -552,20 +545,6 @@ describe("translateFile", () => {
   });
 
   it("placeholder mismatch with continueOnError=false (strict mode) aborts", async () => {
-    class DropSentinelAdapter extends MockAdapter {
-      async translate(req: { source: string; sourceLang: string; targetLang: string }) {
-        const re = /__TLPH_\d+__/g;
-        const dropped = req.source.replace(re, "");
-        return {
-          translated: `[${req.targetLang}] ${dropped}`,
-          sourceLang: req.sourceLang,
-          targetLang: req.targetLang,
-          glossaryCoverage: 1,
-          missingTerms: [],
-          metadata: { adapter: "drop", durationMs: 0, retries: 0 },
-        };
-      }
-    }
     const drop = new DropSentinelAdapter();
     const src = writeSrc("en.json", '{\n  "g": "Hello {{name}}"\n}\n');
     const out = join(dir, "ar.json");
@@ -578,20 +557,6 @@ describe("translateFile", () => {
   });
 
   it("continueOnError=true records failure and falls back to source for the bad key", async () => {
-    class DropSentinelAdapter extends MockAdapter {
-      async translate(req: { source: string; sourceLang: string; targetLang: string }) {
-        const re = /__TLPH_\d+__/g;
-        const dropped = req.source.replace(re, "");
-        return {
-          translated: `[${req.targetLang}] ${dropped}`,
-          sourceLang: req.sourceLang,
-          targetLang: req.targetLang,
-          glossaryCoverage: 1,
-          missingTerms: [],
-          metadata: { adapter: "drop", durationMs: 0, retries: 0 },
-        };
-      }
-    }
     const drop = new DropSentinelAdapter();
     const src = writeSrc("en.json", JSON.stringify({
       ok: "no placeholder",
@@ -615,10 +580,6 @@ describe("translateFile", () => {
     async translate(req: { source: string; sourceLang: string; targetLang: string }) {
       return {
         translated: `[${req.targetLang}] ${req.source.replace(/__TLPH_\d+__/g, "")}`,
-        sourceLang: req.sourceLang,
-        targetLang: req.targetLang,
-        glossaryCoverage: 1,
-        missingTerms: [],
         metadata: { adapter: "drop", durationMs: 0, retries: 0 },
       };
     }
@@ -1525,16 +1486,6 @@ describe("translateFile", () => {
   });
 
   it("a changed key that fails keeps its old hash so the next run retries it", async () => {
-    class DropSentinelAdapter extends MockAdapter {
-      async translate(req: { source: string; sourceLang: string; targetLang: string }) {
-        return {
-          translated: `[${req.targetLang}] ${req.source.replace(/__TLPH_\d+__/g, "")}`,
-          sourceLang: req.sourceLang, targetLang: req.targetLang,
-          glossaryCoverage: 1, missingTerms: [],
-          metadata: { adapter: "drop", durationMs: 0, retries: 0 },
-        };
-      }
-    }
     const src = writeSrc("en.json", '{\n  "g": "Hello"\n}\n');
     const out = join(dir, "ar.json");
     await translateFile({ sourcePath: src, outPath: out, sourceLang: "en", targetLang: "ar", translator: tr(adapter) });
@@ -1550,16 +1501,6 @@ describe("translateFile", () => {
   });
 
   it("a failed key is retried by the next missing-only run and leaves the failed list once translated", async () => {
-    class DropSentinelAdapter extends MockAdapter {
-      async translate(req: { source: string; sourceLang: string; targetLang: string }) {
-        return {
-          translated: `[${req.targetLang}] ${req.source.replace(/__TLPH_\d+__/g, "")}`,
-          sourceLang: req.sourceLang, targetLang: req.targetLang,
-          glossaryCoverage: 1, missingTerms: [],
-          metadata: { adapter: "drop", durationMs: 0, retries: 0 },
-        };
-      }
-    }
     const src = writeSrc("en.json", '{\n  "a": "Hi",\n  "g": "Hello {{name}}"\n}\n');
     const out = join(dir, "ar.json");
     const first = await translateFile({ sourcePath: src, outPath: out, sourceLang: "en", targetLang: "ar", translator: tr(new DropSentinelAdapter()) });

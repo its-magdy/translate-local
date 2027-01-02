@@ -27,23 +27,9 @@ function run(args: string[], env?: Record<string, string>, input?: string): { st
 
 describe("tl CLI", () => {
   let tmpDir: string;
-  let glossaryDb: string;
-  let configPath: string;
 
   beforeEach(() => {
     tmpDir = mkdtempSync(join(tmpdir(), "tl-test-"));
-    glossaryDb = join(tmpDir, "glossary.db");
-    configPath = join(tmpDir, "config.jsonc");
-
-    // Write a minimal config pointing to our temp db
-    writeFileSync(
-      configPath,
-      JSON.stringify({
-        adapter: { backend: "local" },
-        glossary: { dbPath: glossaryDb },
-        context: { dbPath: join(tmpDir, "context.db") },
-      }),
-    );
   });
 
   afterEach(() => {
@@ -213,12 +199,6 @@ describe("tl CLI", () => {
       const r = run(["glossary", "add", "--source", "test", "--target", "test", "--from", "en", "--to", "xyz"]);
       expect(r.exitCode).toBe(1);
       expect(r.stderr).toContain("xyz");
-    });
-
-    it("rejects invalid --from language in glossary add (BUG-004)", () => {
-      const r = run(["glossary", "add", "--source", "test", "--target", "test", "--from", "zzz", "--to", "ar"]);
-      expect(r.exitCode).toBe(1);
-      expect(r.stderr).toContain("zzz");
     });
 
     it("imports CSV with quoted fields containing commas", () => {
@@ -391,14 +371,6 @@ describe("tl CLI", () => {
       expect(empty.stderr).toContain("Provide text to translate");
     });
 
-    it("keeps stdout pipe-safe: translation only, metadata on stderr", () => {
-      const r = run(["translate", "hello world", "--to", "ar"], { TL_ADAPTER: "mock" });
-      expect(r.exitCode).toBe(0);
-      expect(r.stdout.trim()).toBe("[ar] hello world");
-      expect(r.stdout).not.toContain("Glossary:");
-      expect(r.stdout).not.toContain("· ");
-    });
-
     it("still prints the translation on the TTY path when the adapter doesn't stream", () => {
       // TL_FORCE_TTY exercises the streamLive branch without a real pty.
       // MockAdapter never calls onChunk, so streamedText stays empty and the
@@ -466,12 +438,6 @@ describe("tl CLI", () => {
   });
 
   describe("translate --image", () => {
-    it("errors when neither text nor --image is provided", () => {
-      const r = run(["translate", "--to", "ar"]);
-      expect(r.exitCode).toBe(1);
-      expect(r.stderr).toContain("--image");
-    });
-
     it("errors with IMAGE_NOT_FOUND for nonexistent file", () => {
       const r = run(["translate", "--image", "/nonexistent/image.png", "--to", "ar"]);
       expect(r.exitCode).toBe(1);

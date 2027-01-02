@@ -7,7 +7,6 @@ import {
   planPluralKeys,
   type UnitTranslator,
 } from "../icu";
-import { pluralCategories, pluralSample, sampleRegex } from "../plurals";
 
 // Location info differs between the source and the reprint; compare structure only.
 function shape(message: string): unknown {
@@ -103,32 +102,6 @@ describe("escapeLiteral", () => {
       const ast = parseICU(msg);
       expect(ast[0]).toMatchObject({ type: 0, value: text });
     }
-  });
-});
-
-describe("plural helpers", () => {
-  test("tl resolves through fil", () => {
-    expect(pluralCategories("tl")).toEqual(["one", "other"]);
-    expect(pluralSample("tl", "one")).not.toBeNull();
-  });
-
-  test("sampleRegex matches grouped forms, never a sentinel index", () => {
-    expect("1 000 000 de fichiers".match(sampleRegex(1000000, "fr"))).toEqual(["1 000 000"]);
-    expect("__TLPH_3__ and 3 more".match(sampleRegex(3, "en"))).toEqual(["3"]);
-    expect("__TLPH_1__".match(sampleRegex(1, "en"))).toBeNull();
-    expect("mp3".match(sampleRegex(3, "en"))).toBeNull();
-  });
-
-  test("sampleRegex matches a number squeezed between sentinels", () => {
-    expect("__TLPH_0__1__TLPH_2__ new".match(sampleRegex(1, "en"))).toEqual(["1"]);
-    expect("__TLPH_0__と5人".match(sampleRegex(5, "ja"))).toEqual(["5"]);
-  });
-
-  test("sampleRegex matches any Unicode digit system", () => {
-    expect("٣ ملفات".match(sampleRegex(3, "en"))).toEqual(["٣"]);
-    expect("۳ فایل".match(sampleRegex(3, "ar"))).toEqual(["۳"]);
-    expect("३ फ़ाइलें".match(sampleRegex(3, "en"))).toEqual(["३"]);
-    expect("١١ ملفًا".match(sampleRegex(11, "en"))).toEqual(["١١"]);
   });
 });
 

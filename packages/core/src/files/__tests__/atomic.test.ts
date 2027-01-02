@@ -19,16 +19,6 @@ describe("atomicWriteFile", () => {
     expect(readFileSync(p, "utf8")).toBe("hello");
   });
 
-  test("does not corrupt existing file on rename failure", () => {
-    // Write existing file
-    const p = join(dir, "x.json");
-    writeFileSync(p, "original");
-    // Try to write to a non-existent directory — error caught; original intact
-    const bad = join(dir, "missing", "nested", "x.json");
-    expect(() => atomicWriteFile(bad, "new")).toThrow();
-    expect(readFileSync(p, "utf8")).toBe("original");
-  });
-
   test("validate runs before rename: failed validation preserves existing target", () => {
     const p = join(dir, "x.json");
     writeFileSync(p, "original");

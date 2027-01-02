@@ -19,11 +19,9 @@ export type FormatOverride =
   | "raw-yaml";
 
 export type DetectResult = {
-  parse: ParseFormat;
   content: ContentFormat;
   supported: boolean;
   refusalHint?: string;
-  raw: boolean;
 };
 
 const I18NEXT_PLURAL_SUFFIX = /_(zero|one|two|few|many|other)$/;
@@ -49,7 +47,6 @@ export function detectContentFormat(root: JsonValue): ContentFormat {
 
   if (
     typeof obj.sourceLanguage === "string" &&
-    "strings" in obj &&
     typeof obj.strings === "object" &&
     obj.strings !== null
   ) {
@@ -75,7 +72,6 @@ export function detectContentFormat(root: JsonValue): ContentFormat {
       v !== null &&
       typeof v === "object" &&
       !Array.isArray(v) &&
-      "defaultMessage" in (v as object) &&
       typeof (v as { defaultMessage?: unknown }).defaultMessage === "string"
     ) {
       return "formatjs";
@@ -123,22 +119,8 @@ function hasI18nextPluralKeys(node: JsonValue): boolean {
   return false;
 }
 
-export function detect(ext: string, root: JsonValue, override: FormatOverride): DetectResult {
-  const raw = override === "raw-json" || override === "raw-yaml";
-  const parse = resolveParseFormat(ext, override);
-  if (parse === null) {
-    return {
-      parse: "json",
-      content: "vanilla",
-      supported: false,
-      refusalHint: `Unsupported extension "${ext}". Use .json, .yaml, or .yml, or pass --format.`,
-      raw,
-    };
-  }
-
-  if (raw) {
-    return { parse, content: "vanilla", supported: true, raw };
-  }
+export function detect(root: JsonValue, override: FormatOverride): DetectResult {
+  if (override === "raw-json" || override === "raw-yaml") return { content: "vanilla", supported: true };
 
   const content = detectContentFormat(root);
 
@@ -146,40 +128,32 @@ export function detect(ext: string, root: JsonValue, override: FormatOverride): 
     case "vanilla":
     case "i18next-plurals":
     case "formatjs":
-      return { parse, content, supported: true, raw };
+      return { content, supported: true };
     case "arb":
       return {
-        parse,
         content,
         supported: false,
-        raw,
         refusalHint:
           "Flutter ARB files contain @key metadata (descriptions, placeholder types) and an @@locale that need format-specific handling. Pass --format raw-json to translate every leaf anyway (may corrupt metadata).",
       };
     case "xcstrings":
       return {
-        parse,
         content,
         supported: false,
-        raw,
         refusalHint:
           "Apple String Catalog (.xcstrings) files have a per-locale state machine that needs format-specific handling. Pass --format raw-json to translate every leaf anyway.",
       };
     case "formatjs-compiled":
       return {
-        parse,
         content,
         supported: false,
-        raw,
         refusalHint:
           "This is a compiled FormatJS catalog (message ASTs). Translate the extracted source catalog ({ id: { defaultMessage } }) and compile it instead.",
       };
     case "lingui-full":
       return {
-        parse,
         content,
         supported: false,
-        raw,
         refusalHint:
           "Lingui full-mode catalogs need format-specific handling. Use lingui-minimal mode, or pass --format raw-json.",
       };

@@ -107,16 +107,15 @@ function digitClass(d: number): string {
 
 /**
  * Global regex matching `value` as a whole number in model output, in any
- * Unicode digit system, with or without digit grouping ("1 000 000"), with
- * either decimal separator ("1.5" / "1,5"), or the way `lang` formats it.
+ * Unicode digit system, with or without digit grouping ("1 000 000"), or the way `lang` formats it.
  * Matches a number glued to placeholder sentinels (`__TLPH_0__3__TLPH_1__`)
  * but never the index digits inside one.
  */
 export function sampleRegex(value: number, lang: string): RegExp {
-  const [int, frac] = String(value).split(".");
+  const int = String(value);
   const digits = (s: string): string => [...s].map((c) => digitClass(Number(c))).join("");
   const intGroups = int.length >= 4 ? int.replace(/\B(?=(\d{3})+$)/g, "|").split("|") : [int];
-  const forms = [intGroups.map(digits).join(GROUP_SEP) + (frac ? DECIMAL_SEP + digits(frac) : "")];
+  const forms = [intGroups.map(digits).join(GROUP_SEP)];
   try {
     // Covers numbering systems whose digits are not \p{Nd} (e.g. hanidec 三).
     forms.push(escapeRe(new Intl.NumberFormat(lang, { useGrouping: false, maximumFractionDigits: 20 }).format(value)));

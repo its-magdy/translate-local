@@ -9,7 +9,7 @@
 // source document, so that document is renamed and regenerated with it.
 
 import type { JsonValue } from "./walk";
-import { getAtPath } from "./walk";
+import { getAtPath, isMap } from "./walk";
 import type { DuplicateKey } from "./json";
 import type { RootLocaleRename } from "./locale-root";
 import { regenerateI18nextPlurals, type PluralRegenResult } from "./i18next";
@@ -90,10 +90,6 @@ export function sourceCatalog(data: JsonValue, duplicateKeys: readonly Duplicate
   };
 }
 
-function isMap(v: JsonValue): v is { [k: string]: JsonValue } {
-  return v !== null && typeof v === "object" && !Array.isArray(v);
-}
-
 // Removes the value at `path`, then any map or array left empty above it.
 function deletePath(root: JsonValue, path: Path): void {
   for (let n = path.length; n > 0; n--) {
@@ -101,7 +97,7 @@ function deletePath(root: JsonValue, path: Path): void {
     const seg = path[n - 1];
     if (Array.isArray(parent) && typeof seg === "number" && seg < parent.length) {
       parent.splice(seg, 1);
-    } else if (parent !== undefined && isMap(parent) && typeof seg === "string" && seg in parent) {
+    } else if (isMap(parent) && typeof seg === "string" && seg in parent) {
       delete parent[seg];
     } else {
       return;
