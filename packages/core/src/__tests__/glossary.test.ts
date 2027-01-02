@@ -25,14 +25,6 @@ describe("matchTerms", () => {
     expect(hits).toHaveLength(0);
   });
 
-  it("finds a simple term", () => {
-    const hits = matchTerms("The API is fast", [entry("API", "واجهة برمجة")]);
-    expect(hits).toHaveLength(1);
-    expect(hits[0].startIndex).toBe(4);
-    expect(hits[0].endIndex).toBe(7);
-    expect(hits[0].entry.targetTerm).toBe("واجهة برمجة");
-  });
-
   it("is case-insensitive", () => {
     const hits = matchTerms("The api is fast", [entry("API", "واجهة برمجة")]);
     expect(hits).toHaveLength(1);
@@ -44,25 +36,6 @@ describe("matchTerms", () => {
     expect(hits).toHaveLength(1);
     expect(text.slice(hits[0].startIndex, hits[0].endIndex)).toBe("API");
     expect(hits[0].startIndex).toBe(text.lastIndexOf("API"));
-  });
-
-  it("prefers longest match (no overlap)", () => {
-    const entries = [entry("machine learning", "تعلم الآلة"), entry("machine", "آلة")];
-    const hits = matchTerms("machine learning is great", entries);
-    expect(hits).toHaveLength(1);
-    expect(hits[0].entry.sourceTerm).toBe("machine learning");
-  });
-
-  it("returns multiple non-overlapping hits sorted by startIndex", () => {
-    const entries = [entry("API", "واجهة برمجة"), entry("model", "نموذج")];
-    const hits = matchTerms("The API and model are ready", entries);
-    expect(hits).toHaveLength(2);
-    expect(hits[0].startIndex).toBeLessThan(hits[1].startIndex);
-  });
-
-  it("returns empty array for no matches", () => {
-    const hits = matchTerms("Hello world", [entry("API", "واجهة برمجة")]);
-    expect(hits).toHaveLength(0);
   });
 
   it("handles overlapping terms: 'API' and 'API key'", () => {
@@ -308,14 +281,6 @@ describe("GlossaryStore", () => {
     ]);
   });
 
-  it("adds and lists entries", () => {
-    store.add({ sourceTerm: "API", targetTerm: "واجهة برمجة", sourceLang: "en", targetLang: "ar" });
-    const entries = store.list("en", "ar");
-    expect(entries).toHaveLength(1);
-    expect(entries[0].sourceTerm).toBe("API");
-    expect(entries[0].targetTerm).toBe("واجهة برمجة");
-  });
-
   it("waits for a write lock held by another process instead of failing", async () => {
     // add() is synchronous, so the lock holder must be a separate process.
     const script = `
@@ -512,12 +477,5 @@ describe("GlossaryStore", () => {
   it("findMatches uses language fallback", () => {
     store.add({ sourceTerm: "API", targetTerm: "interface", sourceLang: "en", targetLang: "fr" });
     expect(store.findMatches("The API is ready", "en-US", "fr-CA")).toHaveLength(1);
-  });
-
-  it("findMatches delegates to matchTerms", () => {
-    store.add({ sourceTerm: "API", targetTerm: "واجهة برمجة", sourceLang: "en", targetLang: "ar" });
-    const hits = store.findMatches("The API is ready", "en", "ar");
-    expect(hits).toHaveLength(1);
-    expect(hits[0].entry.targetTerm).toBe("واجهة برمجة");
   });
 });

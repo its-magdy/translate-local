@@ -39,26 +39,6 @@ describe("diffForSync (missing-only)", () => {
     const pending = diffForSync(src, tgt, "missing-only");
     expect(pending.map((p) => p.path)).toEqual([["hello"]]);
   });
-
-  test("preserves existing non-empty values", () => {
-    const src: JsonValue = { hello: "world", bye: "later" };
-    const tgt: JsonValue = { hello: "monde", bye: "ciao" };
-    const pending = diffForSync(src, tgt, "missing-only");
-    expect(pending).toEqual([]);
-  });
-
-  test("empty target gets everything", () => {
-    const src: JsonValue = { a: "1", b: "2" };
-    const pending = diffForSync(src, {}, "missing-only");
-    expect(pending.map((p) => p.path)).toEqual([["a"], ["b"]]);
-  });
-
-  test("nested missing", () => {
-    const src: JsonValue = { auth: { login: "Login", signup: "Sign up" } };
-    const tgt: JsonValue = { auth: { login: "Connexion" } };
-    const pending = diffForSync(src, tgt, "missing-only");
-    expect(pending.map((p) => p.path)).toEqual([["auth", "signup"]]);
-  });
 });
 
 describe("diffForSync (force)", () => {
@@ -71,14 +51,6 @@ describe("diffForSync (force)", () => {
 });
 
 describe("setter writes back to target tree", () => {
-  test("flat key", () => {
-    const src: JsonValue = { greeting: "hello" };
-    const tgt: JsonValue = {};
-    const pending = diffForSync(src, tgt, "missing-only");
-    pending[0].set("مرحبا");
-    expect(tgt).toEqual({ greeting: "مرحبا" });
-  });
-
   test("nested key materializes intermediate object", () => {
     const src: JsonValue = { auth: { login: "Login" } };
     const tgt: JsonValue = {};

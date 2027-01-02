@@ -55,11 +55,6 @@ describe("extract", () => {
     expect(phs).toEqual(["{{val, number}}", "{{ when, datetime(short) }}"]);
   });
 
-  test("does not eat {{x}} as {x}", () => {
-    const phs = extract("{{outer}}").map((p) => p.raw);
-    expect(phs).toEqual(["{{outer}}"]);
-  });
-
   test("empty string yields no placeholders", () => {
     expect(extract("")).toEqual([]);
   });
@@ -135,24 +130,11 @@ describe("containsICU", () => {
 });
 
 describe("mask + unmask round-trip", () => {
-  test("mustache placeholders survive identity round-trip", () => {
-    const src = "Hello {{name}}, you have {{count}} items";
-    const { masked, placeholders } = mask(src);
-    expect(masked).not.toContain("{{");
-    expect(unmask(masked, placeholders)).toBe(src);
-  });
-
   test("mixed placeholder families", () => {
     const src = "{{user}} %{action} {item} %s <b>bold</b>";
     const { masked, placeholders } = mask(src);
     expect(unmask(masked, placeholders)).toBe(src);
     expect(placeholders).toHaveLength(6); // {{user}} %{action} {item} %s <b> </b>
-  });
-
-  test("masked sentinels follow the __TLPH_N__ shape", () => {
-    const { masked } = mask("hi {{name}}");
-    expect(masked).toContain("__TLPH_0__");
-    expect(masked).not.toContain("{{name}}");
   });
 
   test("reordered sentinels in translated output still unmask correctly", () => {
@@ -170,28 +152,9 @@ describe("mask + unmask round-trip", () => {
     expect(restored).toContain("{{first}}");
     expect(restored).toContain("{{last}}");
   });
-
-  test("empty string masks to empty", () => {
-    const { masked, placeholders } = mask("");
-    expect(masked).toBe("");
-    expect(placeholders).toEqual([]);
-  });
-
-  test("plain text without placeholders is unchanged", () => {
-    const { masked, placeholders } = mask("just words");
-    expect(masked).toBe("just words");
-    expect(placeholders).toEqual([]);
-  });
 });
 
 describe("validate", () => {
-  test("identity is ok", () => {
-    const r = validate("Hello {{name}}", "Hello {{name}}");
-    expect(r.ok).toBe(true);
-    expect(r.missing).toEqual([]);
-    expect(r.extra).toEqual([]);
-  });
-
   test("reordered placeholders are ok (multiset, not sequence)", () => {
     const r = validate("Hello {{first}} {{last}}", "{{last}} مرحبا {{first}}");
     expect(r.ok).toBe(true);

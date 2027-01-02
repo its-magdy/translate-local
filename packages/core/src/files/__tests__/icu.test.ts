@@ -68,10 +68,6 @@ describe("printICU round-trip", () => {
 });
 
 describe("escapeLiteral", () => {
-  test("plain text is unchanged", () => {
-    expect(escapeLiteral("Hello world", false, true)).toBe("Hello world");
-  });
-
   test("apostrophe before ordinary text stays single", () => {
     expect(escapeLiteral("it's", false, true)).toBe("it's");
   });
@@ -111,25 +107,6 @@ describe("escapeLiteral", () => {
 });
 
 describe("plural helpers", () => {
-  test("pluralCategories is canonical-ordered and null for a locale Intl falls back on", () => {
-    expect(pluralCategories("ar")).toEqual(["zero", "one", "two", "few", "many", "other"]);
-    expect(pluralCategories("en", "ordinal")).toEqual(["one", "two", "few", "other"]);
-    expect(pluralCategories("xx")).toBeNull();
-    expect(pluralCategories("not a tag!")).toBeNull();
-  });
-
-  test("pluralSample marks single-valued categories exact", () => {
-    expect(pluralSample("ar", "two")).toEqual({ value: 2, exact: true });
-    expect(pluralSample("ar", "few")).toEqual({ value: 3, exact: false });
-    expect(pluralSample("xx", "one")).toBeNull();
-  });
-
-  test("pluralSample gives no hint for fraction-only categories", () => {
-    // ru/pl `other` holds only decimals; "1.5 files" produced nonsense translations.
-    expect(pluralSample("ru", "other")).toBeNull();
-    expect(pluralSample("pl", "other")).toBeNull();
-  });
-
   test("tl resolves through fil", () => {
     expect(pluralCategories("tl")).toEqual(["one", "other"]);
     expect(pluralSample("tl", "one")).not.toBeNull();

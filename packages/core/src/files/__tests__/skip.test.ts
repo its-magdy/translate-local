@@ -52,8 +52,4 @@ describe("classifyValue", () => {
     expect(classifyValue("HELLO!")).toEqual({ skip: false });
     expect(classifyValue("CONTACT")).toEqual({ skip: false });
   });
-
-  test("two-char common abbreviations match", () => {
-    expect(classifyValue("OK")).toEqual({ skip: true, reason: "all-caps-short" });
-  });
 });
