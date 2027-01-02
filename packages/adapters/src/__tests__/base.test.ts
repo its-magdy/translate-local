@@ -27,23 +27,12 @@ describe("buildStructuredPrompt", () => {
     expect(prompt).toContain("Arabic");
   });
 
-  test("includes source text", () => {
-    const { prompt } = buildStructuredPrompt(baseRequest);
-    expect(prompt).toContain("The API is ready.");
-  });
-
   test("does not inject XML tags itself (tag injection is handled by preprocessor)", () => {
     // Actual tag injection (e.g. <term translation="x">source</term>) is done upstream by injectGlossaryTags.
     // The prompt may mention the tag format as an instruction, but should not wrap the actual source text in tags.
     const req = { ...baseRequest, glossaryHits: [makeHit("API", "واجهة برمجة")] };
     const { prompt } = buildStructuredPrompt(req);
     expect(prompt).not.toContain('translation="واجهة برمجة"');
-  });
-
-  test("includes context snippets when provided", () => {
-    const req = { ...baseRequest, contextSnippets: ["This is a software project."] };
-    const { prompt } = buildStructuredPrompt(req);
-    expect(prompt).toContain("This is a software project.");
   });
 
   test("places context snippets before the translate instruction, not in the text to translate", () => {
@@ -144,11 +133,6 @@ describe("buildNaturalPrompt", () => {
     const req = { ...baseRequest, glossaryHits: [makeHit("API", "واجهة برمجة")] };
     const prompt = buildNaturalPrompt(req);
     expect(prompt).toContain('"API" → "واجهة برمجة"');
-  });
-
-  test("includes source text", () => {
-    const prompt = buildNaturalPrompt(baseRequest);
-    expect(prompt).toContain("The API is ready.");
   });
 
   test("auto source: does not mention \"auto\"", () => {

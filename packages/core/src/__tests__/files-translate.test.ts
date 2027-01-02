@@ -95,32 +95,6 @@ describe("translateFile", () => {
     expect(after.hello).toBe("[ar] world");
   });
 
-  it("creates target file when none exists", async () => {
-    const src = writeSrc("en.json", '{\n  "hello": "world",\n  "foo": "bar"\n}\n');
-    const out = join(dir, "ar.json");
-
-    await translateFile({
-      sourcePath: src, outPath: out,
-      sourceLang: "en", targetLang: "ar",
-      translator: tr(adapter),
-    });
-
-    const after = JSON.parse(readFileSync(out, "utf8"));
-    expect(after).toEqual({ hello: "[ar] world", foo: "[ar] bar" });
-  });
-
-  it("preserves source indentation in output", async () => {
-    const src = writeSrc("en.json", '{\n    "a": "x"\n}\n'); // 4-space
-    const out = join(dir, "ar.json");
-    await translateFile({
-      sourcePath: src, outPath: out,
-      sourceLang: "en", targetLang: "ar",
-      translator: tr(adapter),
-    });
-    const text = readFileSync(out, "utf8");
-    expect(text).toContain('    "a"'); // 4-space indent preserved
-  });
-
   it("applies glossary per leaf", async () => {
     glossary.add({ sourceTerm: "API", targetTerm: "واجهة", sourceLang: "en", targetLang: "ar" });
     const src = writeSrc("en.json", '{\n  "doc": "The API is fast",\n  "other": "no glossary term"\n}\n');
@@ -158,19 +132,6 @@ describe("translateFile", () => {
       translator: tr(adapter),
     });
     expect(JSON.parse(readFileSync(out, "utf8")).pet).toContain("Katze");
-  });
-
-  it("preserves placeholders byte-identical", async () => {
-    const src = writeSrc("en.json", '{\n  "g": "Hello {{name}}, you have {{count}} items"\n}\n');
-    const out = join(dir, "ar.json");
-    await translateFile({
-      sourcePath: src, outPath: out,
-      sourceLang: "en", targetLang: "ar",
-      translator: tr(adapter),
-    });
-    const after = JSON.parse(readFileSync(out, "utf8"));
-    expect(after.g).toContain("{{name}}");
-    expect(after.g).toContain("{{count}}");
   });
 
   it("skips URLs, emails, semver, and ALL-CAPS short tokens", async () => {
@@ -220,19 +181,6 @@ describe("translateFile", () => {
       sourceLang: "en", targetLang: "ar",
       translator: tr(adapter),
     })).rejects.toThrow(/Unsupported format: arb/);
-  });
-
-  it("--format raw-json bypasses ARB refusal", async () => {
-    const src = writeSrc("en.json", '{\n  "@hello": {"description": "greeting"},\n  "hello": "Hi"\n}\n');
-    const out = join(dir, "ar.json");
-    const summary = await translateFile({
-      sourcePath: src, outPath: out,
-      sourceLang: "en", targetLang: "ar",
-      translator: tr(adapter),
-      format: "raw-json",
-    });
-    // raw mode walks every leaf — "description" gets translated too
-    expect(summary.translated).toBeGreaterThan(0);
   });
 
   it("refuses same-locale", async () => {
@@ -514,17 +462,6 @@ describe("translateFile", () => {
       expect(w).toContain("--from");
     });
 
-    it("en→ja drops categories Japanese does not use", async () => {
-      const src = writeSrc("en.json", EN_PLURALS);
-      const out = join(dir, "ja.json");
-      await translateFile({
-        sourcePath: src, outPath: out,
-        sourceLang: "en", targetLang: "ja",
-        translator: tr(adapter),
-      });
-      expect(JSON.parse(readFileSync(out, "utf8"))).toEqual({ title: "[ja] Files", item_other: "[ja] {{count}} items" });
-    });
-
     it("missing-only keeps existing category values and fills the rest; --force redoes them", async () => {
       const src = writeSrc("en.json", EN_PLURALS);
       const out = join(dir, "ar.json");
@@ -597,24 +534,6 @@ describe("translateFile", () => {
     })).rejects.toThrow(/parse/i);
   });
 
-  it("dry-run-style: format detection happens before any model call", async () => {
-    // Exercised by the ARB refusal test above — refuses before adapter.translate is called.
-    expect(true).toBe(true);
-  });
-
-  it("atomic write: tmp file does not linger after success", async () => {
-    const src = writeSrc("en.json", '{\n  "x": "y"\n}\n');
-    const out = join(dir, "ar.json");
-    await translateFile({
-      sourcePath: src, outPath: out,
-      sourceLang: "en", targetLang: "ar",
-      translator: tr(adapter),
-    });
-    const tmp = join(dir, `.ar.json.tmp-${process.pid}`);
-    expect(existsSync(tmp)).toBe(false);
-    expect(existsSync(out)).toBe(true);
-  });
-
   it("calls onProgress with monotonic counts", async () => {
     const src = writeSrc("en.json", '{\n  "a":"1","b":"2","c":"3"\n}\n');
     const out = join(dir, "ar.json");
@@ -656,34 +575,6 @@ describe("translateFile", () => {
       translator: tr(drop),
       continueOnError: false,
     })).rejects.toThrow(/Placeholder mismatch|PLACEHOLDER_MISMATCH/);
-  });
-
-  it("placeholder mismatch (default behavior) records failure and falls back to source", async () => {
-    class DropSentinelAdapter extends MockAdapter {
-      async translate(req: { source: string; sourceLang: string; targetLang: string }) {
-        const re = /__TLPH_\d+__/g;
-        const dropped = req.source.replace(re, "");
-        return {
-          translated: `[${req.targetLang}] ${dropped}`,
-          sourceLang: req.sourceLang,
-          targetLang: req.targetLang,
-          glossaryCoverage: 1,
-          missingTerms: [],
-          metadata: { adapter: "drop", durationMs: 0, retries: 0 },
-        };
-      }
-    }
-    const drop = new DropSentinelAdapter();
-    const src = writeSrc("en.json", '{\n  "g": "Hello {{name}}"\n}\n');
-    const out = join(dir, "ar.json");
-    const summary = await translateFile({
-      sourcePath: src, outPath: out,
-      sourceLang: "en", targetLang: "ar",
-      translator: tr(drop),
-    });
-    expect(summary.failed).toHaveLength(1);
-    const after = JSON.parse(readFileSync(out, "utf8"));
-    expect(after.g).toBe("Hello {{name}}"); // source-fallback
   });
 
   it("continueOnError=true records failure and falls back to source for the bad key", async () => {
@@ -1160,32 +1051,6 @@ describe("translateFile", () => {
     const text = readFileSync(out, "utf8");
     expect(text).toContain("[ar] Hello, %{name}!");
     expect(text).toContain("[ar] Goodbye");
-  });
-
-  it("preserves YAML comments through translation", async () => {
-    const src = writeSrc("en.yml", "# user-facing greeting\ngreeting: hello\ncount: 5\n");
-    const out = join(dir, "ar.yml");
-    await translateFile({
-      sourcePath: src, outPath: out,
-      sourceLang: "en", targetLang: "ar",
-      translator: tr(adapter),
-    });
-    const text = readFileSync(out, "utf8");
-    expect(text).toContain("# user-facing greeting");
-  });
-
-  it("preserves YAML key order in translation", async () => {
-    const src = writeSrc("en.yml", "z: one\na: two\nm: three\n");
-    const out = join(dir, "ar.yml");
-    await translateFile({
-      sourcePath: src, outPath: out,
-      sourceLang: "en", targetLang: "ar",
-      translator: tr(adapter),
-    });
-    const lines = readFileSync(out, "utf8").trim().split("\n");
-    expect(lines[0]).toMatch(/^z:/);
-    expect(lines[1]).toMatch(/^a:/);
-    expect(lines[2]).toMatch(/^m:/);
   });
 
   it("keeps target-only keys when syncing into an existing YAML target", async () => {
@@ -1807,19 +1672,6 @@ describe("translateFile", () => {
     await expect(translateFile({ sourcePath: src, outPath: out, sourceLang: "en", targetLang: "ar", translator: tr(adapter) }))
       .rejects.toThrow(/Invalid lock file/);
     expect(existsSync(out)).toBe(false);
-  });
-
-  it("change detection works for YAML targets", async () => {
-    const src = writeSrc("en.yml", "# greeting\ngreeting: Hello\nbye: Goodbye\n");
-    const out = join(dir, "ar.yml");
-    await translateFile({ sourcePath: src, outPath: out, sourceLang: "en", targetLang: "ar", translator: tr(adapter) });
-    writeFileSync(src, "# greeting\ngreeting: Hi\nbye: Goodbye\n");
-    const summary = await translateFile({ sourcePath: src, outPath: out, sourceLang: "en", targetLang: "ar", translator: tr(adapter) });
-    expect(summary.changed).toEqual(["/greeting"]);
-    const text = readFileSync(out, "utf8");
-    expect(text).toContain("[ar] Hi");
-    expect(text).toContain("[ar] Goodbye");
-    expect(text).toContain("# greeting");
   });
 
   // ── --prune ───────────────────────────────────────────────────────

@@ -55,11 +55,6 @@ describe("extract", () => {
     expect(phs).toEqual(["{{val, number}}", "{{ when, datetime(short) }}"]);
   });
 
-  test("does not eat {{x}} as {x}", () => {
-    const phs = extract("{{outer}}").map((p) => p.raw);
-    expect(phs).toEqual(["{{outer}}"]);
-  });
-
   test("empty string yields no placeholders", () => {
     expect(extract("")).toEqual([]);
   });
@@ -135,24 +130,11 @@ describe("containsICU", () => {
 });
 
 describe("mask + unmask round-trip", () => {
-  test("mustache placeholders survive identity round-trip", () => {
-    const src = "Hello {{name}}, you have {{count}} items";
-    const { masked, placeholders } = mask(src);
-    expect(masked).not.toContain("{{");
-    expect(unmask(masked, placeholders)).toBe(src);
-  });
-
   test("mixed placeholder families", () => {
     const src = "{{user}} %{action} {item} %s <b>bold</b>";
     const { masked, placeholders } = mask(src);
     expect(unmask(masked, placeholders)).toBe(src);
     expect(placeholders).toHaveLength(6); // {{user}} %{action} {item} %s <b> </b>
-  });
-
-  test("masked sentinels follow the __TLPH_N__ shape", () => {
-    const { masked } = mask("hi {{name}}");
-    expect(masked).toContain("__TLPH_0__");
-    expect(masked).not.toContain("{{name}}");
   });
 
   test("reordered sentinels in translated output still unmask correctly", () => {

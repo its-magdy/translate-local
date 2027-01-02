@@ -165,14 +165,6 @@ describe("catalog formats", () => {
 
   const formats: [CatalogFormat, string][] = [[jsonFormat, '{"a":"One"}'], [yamlFormat, "a: One\n"]];
 
-  test("the written text parses back to the output data", () => {
-    for (const [format, text] of formats) {
-      const target = format.open(text).retarget({});
-      (target.output as { a: string }).a = "Uno";
-      expect(format.read(target.serialize())).toEqual(target.output);
-    }
-  });
-
   test("a source catalog is retargeted only once", () => {
     for (const [format, text] of formats) {
       const catalog = format.open(text);

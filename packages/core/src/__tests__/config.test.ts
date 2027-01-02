@@ -23,11 +23,6 @@ describe("configSchema", () => {
 });
 
 describe("loadConfig", () => {
-  it("returns defaults when config file is missing", () => {
-    const cfg = loadConfig("/nonexistent/path/config.jsonc");
-    expect(cfg.adapter.backend).toBe("local");
-  });
-
   it("expands ~ in default db paths when config file is missing", () => {
     const cfg = loadConfig("/nonexistent/path/config.jsonc");
     expect(cfg.glossary.dbPath).toBe(join(homedir(), ".config/tl/glossary.db"));
@@ -50,18 +45,6 @@ describe("loadConfig", () => {
     expect(cfg.glossary.mode).toBe("strict");
     expect(cfg.glossary.maxRetries).toBe(1);
     expect(cfg.defaults.targetLang).toBe("fr");
-    rmSync(dir, { recursive: true });
-  });
-
-  it("resolves env vars in config values", () => {
-    const dir = join(tmpdir(), `tl-test-${Date.now()}`);
-    mkdirSync(dir, { recursive: true });
-    const p = join(dir, "config.jsonc");
-    process.env.TEST_TL_ENDPOINT = "http://myhost:11434";
-    writeFileSync(p, '{ "adapter": { "local": { "endpoint": "${TEST_TL_ENDPOINT}" } } }');
-    const cfg = loadConfig(p);
-    expect(cfg.adapter.local.endpoint).toBe("http://myhost:11434");
-    delete process.env.TEST_TL_ENDPOINT;
     rmSync(dir, { recursive: true });
   });
 

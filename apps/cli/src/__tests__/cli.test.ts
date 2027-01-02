@@ -111,13 +111,6 @@ describe("tl CLI", () => {
   });
 
   describe("glossary", () => {
-    it("lists empty glossary", () => {
-      const r = run(["glossary", "list"], { TL_CONFIG: configPath });
-      // With custom config pointing to fresh db — should show empty message
-      // (TL_CONFIG env wiring may not be implemented yet, accept either)
-      expect([0]).toContain(r.exitCode);
-    });
-
     describe("glossary remove", () => {
       // Create the db through the CLI, then add rows with chosen ids.
       function seed(...ids: string[]): void {

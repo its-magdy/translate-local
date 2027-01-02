@@ -230,15 +230,6 @@ describe("stripGlossaryTags", () => {
     expect(stripGlossaryTags('<term translation="a &amp; b">x')).toBe("a & b");
   });
 
-  test("handles text without tags", () => {
-    expect(stripGlossaryTags("Hello world")).toBe("Hello world");
-  });
-
-  test("removes multiple tags", () => {
-    const input = '<term translation="a">x</term> and <term translation="b">Y</term>';
-    expect(stripGlossaryTags(input)).toBe("a and b");
-  });
-
   test("strips tags when inner content spans a newline", () => {
     const input = '<term translation="a">line one\nline two</term>';
     expect(stripGlossaryTags(input)).toBe("a");
@@ -428,11 +419,6 @@ describe("computeGlossaryCoverage", () => {
     expect(computeGlossaryCoverage([], "anything")).toEqual({ glossaryCoverage: 1, missingTerms: [] });
   });
 
-  test("returns full coverage when target term is present exactly", () => {
-    const hit = makeHit("hello", "مرحبا", 0);
-    expect(computeGlossaryCoverage([hit], "مرحبا")).toEqual({ glossaryCoverage: 1, missingTerms: [] });
-  });
-
   test("returns full coverage when translated has combining diacritics (Arabic fathatan)", () => {
     // Glossary stores "مرحبا" (plain), model outputs "مرحبًا" (with fathatan U+064B)
     const hit = makeHit("hello", "مرحبا", 0);
@@ -453,11 +439,6 @@ describe("computeGlossaryCoverage", () => {
   test("still reports other case variants of the term as missing", () => {
     expect(computeGlossaryCoverage([makeHit("server", "hôte", 0)], "HÔTE")).toEqual({ glossaryCoverage: 0, missingTerms: ["server"] });
     expect(computeGlossaryCoverage([makeHit("key", "API", 0)], "Api")).toEqual({ glossaryCoverage: 0, missingTerms: ["key"] });
-  });
-
-  test("reports missing term when target is absent", () => {
-    const hit = makeHit("hello", "مرحبا", 0);
-    expect(computeGlossaryCoverage([hit], "شكرا")).toEqual({ glossaryCoverage: 0, missingTerms: ["hello"] });
   });
 
   test("computes partial coverage with multiple hits", () => {

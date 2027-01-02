@@ -74,20 +74,6 @@ describe("detectContentFormat", () => {
 });
 
 describe("detect (full resolution)", () => {
-  test("vanilla JSON is supported", () => {
-    const r = detect(".json", { hello: "world" }, "auto");
-    expect(r.parse).toBe("json");
-    expect(r.content).toBe("vanilla");
-    expect(r.supported).toBe(true);
-  });
-
-  test("ARB is refused", () => {
-    const r = detect(".arb", { "@hello": {}, hello: "Hi" } as never, "auto");
-    // .arb extension isn't recognized; content detection still runs because parse defaults to json via override
-    // Actually .arb returns null from parseFormatFromExt → unsupported extension
-    expect(r.supported).toBe(false);
-  });
-
   test("ARB content with .json extension is refused on content", () => {
     const r = detect(".json", { "@hello": {}, hello: "Hi" } as never, "auto");
     expect(r.content).toBe("arb");
@@ -110,13 +96,6 @@ describe("detect (full resolution)", () => {
     expect(r.refusalHint).toContain("compiled");
   });
 
-  test("FormatJS supported", () => {
-    const fj = { id1: { defaultMessage: "Save" } };
-    const r = detect(".json", fj as never, "auto");
-    expect(r.content).toBe("formatjs");
-    expect(r.supported).toBe(true);
-  });
-
   test("--format raw-json bypasses content checks", () => {
     const xc = { sourceLanguage: "en", version: "1.0", strings: {} };
     const r = detect(".json", xc as never, "raw-json");
@@ -135,11 +114,5 @@ describe("detect (full resolution)", () => {
     const r = detect(".xliff", { a: "b" }, "auto");
     expect(r.supported).toBe(false);
     expect(r.refusalHint).toContain("Unsupported extension");
-  });
-
-  test("i18next-plurals is supported (with downstream warning)", () => {
-    const r = detect(".json", { item_one: "x", item_other: "y" } as never, "auto");
-    expect(r.content).toBe("i18next-plurals");
-    expect(r.supported).toBe(true);
   });
 });

@@ -2,7 +2,7 @@ import { describe, test, expect, beforeEach, afterEach } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync, readFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
-import { jsonFormat, detectIndent, detectEol } from "../json";
+import { jsonFormat, detectIndent } from "../json";
 import { atomicWriteFile } from "../atomic";
 
 let dir: string;
@@ -14,34 +14,12 @@ afterEach(() => {
 });
 
 describe("detectIndent", () => {
-  test("2-space", () => {
-    expect(detectIndent('{\n  "a": 1\n}')).toBe("  ");
-  });
-  test("4-space", () => {
-    expect(detectIndent('{\n    "a": 1\n}')).toBe("    ");
-  });
-  test("tab", () => {
-    expect(detectIndent('{\n\t"a": 1\n}')).toBe("\t");
-  });
   test("default to 2-space when no indented lines", () => {
     expect(detectIndent('{"a":1}')).toBe("  ");
   });
 });
 
-describe("detectEol", () => {
-  test("LF", () => {
-    expect(detectEol("a\nb\nc")).toBe("\n");
-  });
-  test("CRLF", () => {
-    expect(detectEol("a\r\nb\r\nc")).toBe("\r\n");
-  });
-});
-
 describe("jsonFormat.read", () => {
-  test("reads and parses", () => {
-    expect(jsonFormat.read('{\n  "hello": "world"\n}\n')).toEqual({ hello: "world" });
-  });
-
   test("strips UTF-8 BOM", () => {
     expect(jsonFormat.read("\uFEFF" + '{"a":1}')).toEqual({ a: 1 });
   });

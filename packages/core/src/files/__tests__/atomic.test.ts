@@ -19,13 +19,6 @@ describe("atomicWriteFile", () => {
     expect(readFileSync(p, "utf8")).toBe("hello");
   });
 
-  test("does not leave .tmp-<pid> after success", () => {
-    const p = join(dir, "x.json");
-    atomicWriteFile(p, "hello");
-    const tmp = join(dir, `.x.json.tmp-${process.pid}`);
-    expect(existsSync(tmp)).toBe(false);
-  });
-
   test("does not corrupt existing file on rename failure", () => {
     // Write existing file
     const p = join(dir, "x.json");

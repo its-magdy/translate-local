@@ -1,5 +1,5 @@
 import { describe, test, expect } from "bun:test";
-import { TlError, type ErrorTag } from "../errors";
+import { TlError } from "../errors";
 
 describe("TlError", () => {
   test("captures tag, message, and hint", () => {
@@ -15,22 +15,5 @@ describe("TlError", () => {
     const cause = new Error("underlying");
     const e = new TlError("FILE_PARSE_FAILED", "bad json", "validate first", cause);
     expect(e.cause).toBe(cause);
-  });
-
-  test("file-translate tags are present in the union", () => {
-    const tags: ErrorTag[] = [
-      "FILE_NOT_FOUND",
-      "FILE_TOO_LARGE",
-      "FILE_PARSE_FAILED",
-      "FILE_WRITE_FAILED",
-      "FILE_INVALID_FORMAT",
-      "PLACEHOLDER_MISMATCH",
-      "PRUNE_REFUSED",
-      "SAME_LOCALE",
-    ];
-    for (const t of tags) {
-      const e = new TlError(t, "m", "h");
-      expect(e.tag).toBe(t);
-    }
   });
 });

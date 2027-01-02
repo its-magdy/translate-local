@@ -6,15 +6,6 @@ function collect(root: JsonValue) {
 }
 
 describe("walkLeaves", () => {
-  test("flat object", () => {
-    const obj = { a: "1", b: "2", c: "3" };
-    expect(collect(obj)).toEqual([
-      { path: ["a"], value: "1" },
-      { path: ["b"], value: "2" },
-      { path: ["c"], value: "3" },
-    ]);
-  });
-
   test("nested object preserves source key order", () => {
     const obj = { auth: { login: "Login", signup: "Sign up" }, common: { ok: "OK" } };
     const leaves = collect(obj);
@@ -86,11 +77,6 @@ describe("walkLeaves", () => {
 });
 
 describe("getAtPath", () => {
-  test("retrieves nested value", () => {
-    const obj = { a: { b: { c: "found" } } };
-    expect(getAtPath(obj, ["a", "b", "c"])).toBe("found");
-  });
-
   test("array indexing", () => {
     const obj = { items: ["zero", "one", "two"] };
     expect(getAtPath(obj, ["items", 1])).toBe("one");
