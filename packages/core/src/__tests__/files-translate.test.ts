@@ -551,6 +551,32 @@ describe("translateFile", () => {
     }
   });
 
+  it("placeholder mismatch with continueOnError=false (strict mode) aborts", async () => {
+    class DropSentinelAdapter extends MockAdapter {
+      async translate(req: { source: string; sourceLang: string; targetLang: string }) {
+        const re = /__TLPH_\d+__/g;
+        const dropped = req.source.replace(re, "");
+        return {
+          translated: `[${req.targetLang}] ${dropped}`,
+          sourceLang: req.sourceLang,
+          targetLang: req.targetLang,
+          glossaryCoverage: 1,
+          missingTerms: [],
+          metadata: { adapter: "drop", durationMs: 0, retries: 0 },
+        };
+      }
+    }
+    const drop = new DropSentinelAdapter();
+    const src = writeSrc("en.json", '{\n  "g": "Hello {{name}}"\n}\n');
+    const out = join(dir, "ar.json");
+    await expect(translateFile({
+      sourcePath: src, outPath: out,
+      sourceLang: "en", targetLang: "ar",
+      translator: tr(drop),
+      continueOnError: false,
+    })).rejects.toThrow(/Placeholder mismatch|PLACEHOLDER_MISMATCH/);
+  });
+
   it("continueOnError=true records failure and falls back to source for the bad key", async () => {
     class DropSentinelAdapter extends MockAdapter {
       async translate(req: { source: string; sourceLang: string; targetLang: string }) {
