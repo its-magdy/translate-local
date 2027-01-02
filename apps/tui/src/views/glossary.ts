@@ -4,7 +4,6 @@ import {
   InputRenderable,
   InputRenderableEvents,
   SelectRenderableEvents,
-  type CliRenderer,
 } from "@opentui/core";
 import type { GlossaryEntry } from "@translate-local/shared/types";
 import { hasRtlChars, isSupported } from "@translate-local/shared/utils/language";

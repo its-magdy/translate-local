@@ -3,7 +3,6 @@ import {
   ScrollBoxRenderable,
   TextRenderable,
   TextareaRenderable,
-  type CliRenderer,
 } from "@opentui/core";
 import { readImageBase64 } from "@translate-local/core/session";
 import { TlError } from "@translate-local/shared/errors";

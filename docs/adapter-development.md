@@ -82,9 +82,9 @@ Called when the adapter is no longer needed. Use it to release resources (close 
 `packages/adapters/src/base.ts` exports two prompt-building helpers:
 
 ```typescript
-// For TranslateGemma models — returns { prompt, system? }
+// For TranslateGemma models — returns { prompt }
 // Handles image mode automatically when request.imageBase64 is set
-buildStructuredPrompt(request: TranslationRequest): { prompt: string; system?: string }
+buildStructuredPrompt(request: TranslationRequest): { prompt: string }
 
 // For generic LLMs (natural language instructions) — returns a string
 buildNaturalPrompt(request: TranslationRequest): string
