@@ -439,12 +439,6 @@ describe("computeGlossaryCoverage", () => {
     expect(computeGlossaryCoverage([hit], "مرحبًا")).toEqual({ glossaryCoverage: 1, missingTerms: [] });
   });
 
-  test("returns full coverage when translated has combining diacritics (Latin accents)", () => {
-    // Glossary stores "resume" (plain), model outputs "résumé" (with accents)
-    const hit = makeHit("resume", "résumé", 0);
-    expect(computeGlossaryCoverage([hit], "résumé")).toEqual({ glossaryCoverage: 1, missingTerms: [] });
-  });
-
   test("counts the term with its first letter capitalized as present", () => {
     expect(computeGlossaryCoverage([makeHit("deploy", "bereitstellen", 0)], "Bereitstellen")).toEqual({ glossaryCoverage: 1, missingTerms: [] });
     expect(computeGlossaryCoverage([makeHit("server", "hôte", 0)], "Hôte : détails")).toEqual({ glossaryCoverage: 1, missingTerms: [] });

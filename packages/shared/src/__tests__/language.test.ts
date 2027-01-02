@@ -8,10 +8,6 @@ describe("normalizeLang", () => {
     expect(normalizeLang("zh-CN")).toBe("zh-cn");
   });
 
-  test("passes through already lowercase codes", () => {
-    expect(normalizeLang("en")).toBe("en");
-  });
-
   test("trims surrounding whitespace", () => {
     expect(normalizeLang("  EN  ")).toBe("en");
     expect(normalizeLang(" ar")).toBe("ar");

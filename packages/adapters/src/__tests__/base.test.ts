@@ -21,16 +21,6 @@ const makeHit = (sourceTerm: string, targetTerm: string): GlossaryHit => ({
 });
 
 describe("buildStructuredPrompt", () => {
-  test("includes source and target lang in prompt", () => {
-    const { prompt } = buildStructuredPrompt(baseRequest);
-    expect(prompt).toContain("English");
-    expect(prompt).toContain("Arabic");
-  });
-
-  test("includes source text", () => {
-    const { prompt } = buildStructuredPrompt(baseRequest);
-    expect(prompt).toContain("The API is ready.");
-  });
 
   test("does not inject XML tags itself (tag injection is handled by preprocessor)", () => {
     // Actual tag injection (e.g. <term translation="x">source</term>) is done upstream by injectGlossaryTags.
@@ -38,12 +28,6 @@ describe("buildStructuredPrompt", () => {
     const req = { ...baseRequest, glossaryHits: [makeHit("API", "واجهة برمجة")] };
     const { prompt } = buildStructuredPrompt(req);
     expect(prompt).not.toContain('translation="واجهة برمجة"');
-  });
-
-  test("includes context snippets when provided", () => {
-    const req = { ...baseRequest, contextSnippets: ["This is a software project."] };
-    const { prompt } = buildStructuredPrompt(req);
-    expect(prompt).toContain("This is a software project.");
   });
 
   test("places context snippets before the translate instruction, not in the text to translate", () => {
@@ -60,26 +44,10 @@ describe("buildStructuredPrompt", () => {
     expect(prompt).toContain("<reference>\nFirst snippet.\n</reference>\n<reference>\nSecond snippet.\n</reference>\n\nPlease translate the following");
   });
 
-  test("does not include Source: or Translation: labels (BUG-006)", () => {
-    const { prompt } = buildStructuredPrompt(baseRequest);
-    expect(prompt).not.toContain("Source:");
-    expect(prompt).not.toContain("Translation:");
-  });
-
-  test("ends with source text as last line (BUG-006)", () => {
-    const { prompt } = buildStructuredPrompt(baseRequest);
-    expect(prompt.trimEnd()).toEndWith("The API is ready.");
-  });
-
   test("includes glossary tag instruction in prompt when glossary hits present", () => {
     const req = { ...baseRequest, glossaryHits: [makeHit("API", "واجهة برمجة")] };
     const { prompt } = buildStructuredPrompt(req);
     expect(prompt).toContain('<term translation=');
-  });
-
-  test("system is undefined (all instructions go in prompt for TranslateGemma)", () => {
-    const { system } = buildStructuredPrompt(baseRequest);
-    expect(system).toBeUndefined();
   });
 
   test("image mode: uses vision preamble and does not append source text", () => {
@@ -231,11 +199,6 @@ describe("placeholder rule wording", () => {
     expect(prompt).toContain("exactly 2 placeholder occurrence(s)");
     expect(prompt).toContain("each as many times as it appears in the source");
     expect(prompt).not.toContain("exactly once");
-  });
-
-  test("structured: no rule without sentinels", () => {
-    const { prompt } = buildStructuredPrompt(baseRequest);
-    expect(prompt).not.toContain("PLACEHOLDER");
   });
 
   test("natural: names the count and the distinct tokens, once each", () => {

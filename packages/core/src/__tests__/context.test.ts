@@ -5,9 +5,6 @@ import { tmpdir } from "os";
 import { Database } from "bun:sqlite";
 import { ContextStore, tokenize, CONTEXT_INDEX_VERSION } from "../context";
 
-// Temp SQLite + local files only — no external services, so run by default.
-// The former TEST_INTEGRATION gate hid the whole suite from plain `bun run test`.
-const testFn = test;
 // chmod 000 doesn't stop root (e.g. tests run in a container as root), and on
 // Windows chmod only toggles the read-only attribute.
 const permTest = test.skipIf(process.platform === "win32" || process.getuid?.() === 0);
@@ -32,7 +29,7 @@ describe("ContextStore", () => {
     rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  testFn("addSource returns correct fileCount and sets indexedAt", () => {
+  test("addSource returns correct fileCount and sets indexedAt", () => {
     store = new ContextStore(dbPath);
     const source = store.addSource(tmpDir);
     expect(source.fileCount).toBe(3);
@@ -41,7 +38,7 @@ describe("ContextStore", () => {
     expect(source.id).toMatch(/^[0-9a-f-]{36}$/);
   });
 
-  testFn("listSources returns the added source", () => {
+  test("listSources returns the added source", () => {
     store = new ContextStore(dbPath);
     store.addSource(tmpDir);
     const sources = store.listSources();
@@ -49,7 +46,7 @@ describe("ContextStore", () => {
     expect(sources[0].path).toBe(tmpDir);
   });
 
-  testFn("retrieve returns machine.md as top result for machine learning query", () => {
+  test("retrieve returns machine.md as top result for machine learning query", () => {
     store = new ContextStore(dbPath);
     store.addSource(tmpDir);
     const snippets = store.retrieve("machine learning", 5);
@@ -57,14 +54,14 @@ describe("ContextStore", () => {
     expect(snippets[0].filePath).toContain("machine.md");
   });
 
-  testFn("retrieve returns empty array for unknown query", () => {
+  test("retrieve returns empty array for unknown query", () => {
     store = new ContextStore(dbPath);
     store.addSource(tmpDir);
     const snippets = store.retrieve("zzzzz");
     expect(snippets).toEqual([]);
   });
 
-  testFn("removeSource empties list and retrieve returns empty", () => {
+  test("removeSource empties list and retrieve returns empty", () => {
     store = new ContextStore(dbPath);
     const source = store.addSource(tmpDir);
     store.removeSource(source.id);
@@ -72,7 +69,7 @@ describe("ContextStore", () => {
     expect(store.retrieve("machine learning")).toEqual([]);
   });
 
-  testFn("reindex updates fileCount after new file is added", () => {
+  test("reindex updates fileCount after new file is added", () => {
     store = new ContextStore(dbPath);
     store.addSource(tmpDir);
 
@@ -87,7 +84,7 @@ describe("ContextStore", () => {
     expect(snippets[0].filePath).toContain("legal.md");
   });
 
-  testFn("addSource same path twice returns 1 source (no duplicates)", () => {
+  test("addSource same path twice returns 1 source (no duplicates)", () => {
     store = new ContextStore(dbPath);
     store.addSource(tmpDir);
     store.addSource(tmpDir);
@@ -95,7 +92,7 @@ describe("ContextStore", () => {
     expect(sources).toHaveLength(1);
   });
 
-  testFn("addSource with invalid path throws CONTEXT_DB_ERROR", () => {
+  test("addSource with invalid path throws CONTEXT_DB_ERROR", () => {
     store = new ContextStore(dbPath);
     expect(() => store.addSource("/nonexistent/path/that/does/not/exist")).toThrow();
     try {
@@ -113,7 +110,7 @@ describe("ContextStore", () => {
     beforeEach(() => { dir = realpathSync(tmpDir); });
     afterEach(() => process.chdir(cwd));
 
-    testFn("addSource stores a relative path as absolute", () => {
+    test("addSource stores a relative path as absolute", () => {
       store = new ContextStore(dbPath);
       process.chdir(dir);
       const source = store.addSource(".");
@@ -126,7 +123,7 @@ describe("ContextStore", () => {
       expect(store.listSources()[0].fileCount).toBe(4);
     });
 
-    testFn("relative and absolute spellings of one folder are one source", () => {
+    test("relative and absolute spellings of one folder are one source", () => {
       store = new ContextStore(dbPath);
       store.addSource(dir);
       process.chdir(dir);
@@ -135,7 +132,7 @@ describe("ContextStore", () => {
       expect(store.listSources()).toHaveLength(1);
     });
 
-    testFn("removeSourceByPath resolves a relative path", () => {
+    test("removeSourceByPath resolves a relative path", () => {
       store = new ContextStore(dbPath);
       store.addSource(dir);
       process.chdir(dir);
@@ -144,7 +141,7 @@ describe("ContextStore", () => {
       expect(store.retrieve("machine learning")).toEqual([]);
     });
 
-    testFn("removeSourceByPath removes a relative path stored by an older release", () => {
+    test("removeSourceByPath removes a relative path stored by an older release", () => {
       store = new ContextStore(dbPath);
       store.addSource(dir);
       store.close();
@@ -157,7 +154,7 @@ describe("ContextStore", () => {
       expect(store.listSources()).toHaveLength(0);
     });
 
-    testFn("removeSourceByPath with an unknown path throws CONTEXT_DB_ERROR", () => {
+    test("removeSourceByPath with an unknown path throws CONTEXT_DB_ERROR", () => {
       store = new ContextStore(dbPath);
       store.addSource(dir);
       expect(() => store.removeSourceByPath(join(dir, "nope"))).toThrow(expect.objectContaining({ tag: "CONTEXT_DB_ERROR" }));
@@ -187,7 +184,7 @@ describe("ContextStore", () => {
       db.close();
     }
 
-    testFn("a folder and a symlink to it are one source, stored as last added", () => {
+    test("a folder and a symlink to it are one source, stored as last added", () => {
       store.addSource(real);
       store.addSource(link);
       expect(paths()).toEqual([link]);
@@ -196,7 +193,7 @@ describe("ContextStore", () => {
       expect(store.retrieve("volcano")).toHaveLength(1);
     });
 
-    testFn("a folder below a symlinked parent is the same source", () => {
+    test("a folder below a symlinked parent is the same source", () => {
       mkdirSync(join(real, "sub"));
       store.addSource(join(link, "sub"));
       store.addSource(join(real, "sub"));
@@ -211,14 +208,14 @@ describe("ContextStore", () => {
       expect(paths()).toEqual([]);
     });
 
-    testFn("re-adding collapses duplicates stored by an older release", () => {
+    test("re-adding collapses duplicates stored by an older release", () => {
       insertSource(real);
       insertSource(link);
       store.addSource(real);
       expect(paths()).toEqual([real]);
     });
 
-    testFn("re-adding leaves a relative path stored by an older release alone", () => {
+    test("re-adding leaves a relative path stored by an older release alone", () => {
       const cwd = process.cwd();
       insertSource("real");
       process.chdir(root);
@@ -230,7 +227,7 @@ describe("ContextStore", () => {
       expect(paths().sort()).toEqual(["real", real].sort());
     });
 
-    testFn("removeSourceByPath accepts either spelling", () => {
+    test("removeSourceByPath accepts either spelling", () => {
       store.addSource(link);
       store.removeSourceByPath(real);
       expect(paths()).toEqual([]);
@@ -239,14 +236,14 @@ describe("ContextStore", () => {
       expect(paths()).toEqual([]);
     });
 
-    testFn("removeSourceByPath prefers the row stored under the given spelling", () => {
+    test("removeSourceByPath prefers the row stored under the given spelling", () => {
       insertSource(link);
       insertSource(real);
       store.removeSourceByPath(real);
       expect(paths()).toEqual([link]);
     });
 
-    testFn("removeSourceByPath accepts either spelling after the folder is deleted", () => {
+    test("removeSourceByPath accepts either spelling after the folder is deleted", () => {
       for (const [added, removed] of [[link, real], [real, link], [join(link, "sub"), join(real, "sub")]]) {
         mkdirSync(join(real, "sub"), { recursive: true });
         store.addSource(added);
@@ -256,14 +253,14 @@ describe("ContextStore", () => {
       }
     });
 
-    testFn("removeSourceByPath accepts the stored spelling after the symlink is deleted", () => {
+    test("removeSourceByPath accepts the stored spelling after the symlink is deleted", () => {
       store.addSource(link);
       rmSync(link);
       store.removeSourceByPath(link);
       expect(paths()).toEqual([]);
     });
 
-    testFn("a symlink that was turned into a loop doesn't break add or remove", () => {
+    test("a symlink that was turned into a loop doesn't break add or remove", () => {
       store.addSource(link);
       rmSync(link);
       symlinkSync(link, link, "junction");

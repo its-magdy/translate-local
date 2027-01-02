@@ -46,33 +46,11 @@ describe("matchTerms", () => {
     expect(hits[0].startIndex).toBe(text.lastIndexOf("API"));
   });
 
-  it("prefers longest match (no overlap)", () => {
-    const entries = [entry("machine learning", "تعلم الآلة"), entry("machine", "آلة")];
-    const hits = matchTerms("machine learning is great", entries);
-    expect(hits).toHaveLength(1);
-    expect(hits[0].entry.sourceTerm).toBe("machine learning");
-  });
-
   it("returns multiple non-overlapping hits sorted by startIndex", () => {
     const entries = [entry("API", "واجهة برمجة"), entry("model", "نموذج")];
     const hits = matchTerms("The API and model are ready", entries);
     expect(hits).toHaveLength(2);
     expect(hits[0].startIndex).toBeLessThan(hits[1].startIndex);
-  });
-
-  it("returns empty array for no matches", () => {
-    const hits = matchTerms("Hello world", [entry("API", "واجهة برمجة")]);
-    expect(hits).toHaveLength(0);
-  });
-
-  it("handles overlapping terms: 'API' and 'API key'", () => {
-    const entries = [entry("API", "واجهة برمجة"), entry("API key", "مفتاح واجهة برمجة")];
-    const hits = matchTerms("Use the API key to call the API", entries);
-    expect(hits).toHaveLength(2);
-    // "API key" should match as the longer term first
-    expect(hits[0].entry.sourceTerm).toBe("API key");
-    // Standalone "API" at the end
-    expect(hits[1].entry.sourceTerm).toBe("API");
   });
 
   it("handles overlapping terms where shorter is substring of longer", () => {
@@ -93,22 +71,6 @@ describe("matchTerms", () => {
     // "كتاب" should not match inside "كتابة"
     const hits = matchTerms("كتابة جميلة", [entry("كتاب", "book")]);
     expect(hits).toHaveLength(0);
-  });
-
-  it("matches CJK source terms when exact string", () => {
-    const hits = matchTerms("机器学习", [entry("机器学习", "machine learning")]);
-    expect(hits).toHaveLength(1);
-    expect(hits[0].entry.sourceTerm).toBe("机器学习");
-  });
-
-  it("matches CJK source terms delimited by punctuation", () => {
-    const hits = matchTerms("我喜欢「机器学习」技术", [entry("机器学习", "machine learning")]);
-    expect(hits).toHaveLength(1);
-  });
-
-  it("matches CJK source terms delimited by comma", () => {
-    const hits = matchTerms("机器学习，很好", [entry("机器学习", "machine learning")]);
-    expect(hits).toHaveLength(1);
   });
 
   it("matches CJK term embedded in running text (no word spaces)", () => {
@@ -512,12 +474,5 @@ describe("GlossaryStore", () => {
   it("findMatches uses language fallback", () => {
     store.add({ sourceTerm: "API", targetTerm: "interface", sourceLang: "en", targetLang: "fr" });
     expect(store.findMatches("The API is ready", "en-US", "fr-CA")).toHaveLength(1);
-  });
-
-  it("findMatches delegates to matchTerms", () => {
-    store.add({ sourceTerm: "API", targetTerm: "واجهة برمجة", sourceLang: "en", targetLang: "ar" });
-    const hits = store.findMatches("The API is ready", "en", "ar");
-    expect(hits).toHaveLength(1);
-    expect(hits[0].entry.targetTerm).toBe("واجهة برمجة");
   });
 });

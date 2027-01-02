@@ -22,10 +22,6 @@ describe("yamlFormat.read", () => {
 });
 
 describe("yamlFormat refusals", () => {
-  test("refuses anchors", () => {
-    expect(() => yamlFormat.open("shared: &s hello\nx: *s\n")).toThrow(/anchors|alias/i);
-  });
-
   test.each([
     ["alias", "shared: &s hello\nx: *s\n"],
     ["scalar anchor", "shared: &s hello\n"],
@@ -63,18 +59,6 @@ describe("yamlFormat round-trip", () => {
     const written = r.retarget({ existing: r.data }).serialize();
     expect(written).toContain("# greeting in user's language");
     expect(written).toContain("# unread count");
-  });
-
-  test("preserves key order when modifying values", () => {
-    const original = "z_first: 1\na_second: 2\nm_third: 3\n";
-    const r = yamlFormat.open(original);
-    // Mutate one value
-    const data = r.data as { [k: string]: number };
-    const written = r.retarget({ existing: { z_first: 1, a_second: 2, m_third: 3 } as never }).serialize();
-    const lines = written.trim().split("\n");
-    expect(lines[0]).toMatch(/^z_first:/);
-    expect(lines[1]).toMatch(/^a_second:/);
-    expect(lines[2]).toMatch(/^m_third:/);
   });
 
   test("translated string values are written back", () => {

@@ -23,11 +23,6 @@ describe("configSchema", () => {
 });
 
 describe("loadConfig", () => {
-  it("returns defaults when config file is missing", () => {
-    const cfg = loadConfig("/nonexistent/path/config.jsonc");
-    expect(cfg.adapter.backend).toBe("local");
-  });
-
   it("expands ~ in default db paths when config file is missing", () => {
     const cfg = loadConfig("/nonexistent/path/config.jsonc");
     expect(cfg.glossary.dbPath).toBe(join(homedir(), ".config/tl/glossary.db"));

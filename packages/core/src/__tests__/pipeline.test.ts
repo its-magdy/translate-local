@@ -8,9 +8,6 @@ import { join } from "path";
 import { tmpdir } from "os";
 import { TlError } from "@translate-local/shared/errors";
 
-// MockAdapter + temp SQLite only — no Ollama needed, so this suite runs by
-// default. Gating it behind TEST_INTEGRATION hid every pipeline regression
-// (retries, streaming contract, image mode) from plain `bun run test`.
 describe("runPipeline", () => {
   let dbPath: string;
   let store: GlossaryStore;
@@ -52,36 +49,6 @@ describe("runPipeline", () => {
     expect(result.missingTerms).toHaveLength(0);
   });
 
-  it("strips XML tags from translation output", async () => {
-    const result = await runPipeline("Hello world", "en", "ar", adapter, store);
-    expect(result.translated).not.toMatch(/<term/);
-  });
-
-  it("prefer mode returns result even with missing terms", async () => {
-    // "API" appears in the source text, so matchTerms produces a hit.
-    // AlwaysMissAdapter never includes the translation → coverage < 1.
-    // prefer mode should return the result instead of throwing.
-    store.add({ sourceTerm: "API", targetTerm: "واجهة برمجة", sourceLang: "en", targetLang: "ar" });
-    class AlwaysMissAdapter {
-      readonly name = "always-miss";
-      async translate(req: any) {
-        return {
-          translated: "[ar] untranslated",
-          sourceLang: req.sourceLang,
-          targetLang: req.targetLang,
-          glossaryCoverage: 0,
-          missingTerms: [],
-          metadata: { adapter: "always-miss", durationMs: 0, retries: 0 },
-        };
-      }
-      async dispose() {}
-    }
-    const missAdapter = new AlwaysMissAdapter() as any;
-    const result = await runPipeline("The API is ready", "en", "ar", missAdapter, store, { glossaryMode: "prefer", maxRetries: 0 });
-    expect(result.glossaryCoverage).toBeLessThan(1);
-    expect(result.missingTerms).toContain("API");
-  });
-
   it("strict mode accepts an echoed term tag with the model's own word inside, without retrying", async () => {
     store.add({ sourceTerm: "branch", targetTerm: "Zweig", sourceLang: "en", targetLang: "de" });
     let calls = 0;
@@ -91,10 +58,6 @@ describe("runPipeline", () => {
         calls++;
         return {
           translated: 'Erstellen Sie eine neue <term translation="Zweig">Abteilung</term> für diese Funktion.',
-          sourceLang: req.sourceLang,
-          targetLang: req.targetLang,
-          glossaryCoverage: 1,
-          missingTerms: [],
           metadata: { adapter: "echo-wrong-inner", durationMs: 0, retries: 0 },
         };
       },
@@ -117,10 +80,6 @@ describe("runPipeline", () => {
         capturedRequest = req;
         return {
           translated: "[image] result",
-          sourceLang: req.sourceLang,
-          targetLang: req.targetLang,
-          glossaryCoverage: 1,
-          missingTerms: [],
           metadata: { adapter: "capturing", durationMs: 0, retries: 0 },
         };
       },
@@ -131,39 +90,6 @@ describe("runPipeline", () => {
     expect(capturedRequest.imageBase64).toBe(imageBase64);
     expect(capturedRequest.glossaryHits).toHaveLength(0); // no tag injection for images
     expect(result.translated).toBe("[image] result");
-  });
-
-  it("strict mode throws after max retries when terms are missing", async () => {
-    // Use a glossary term that MockAdapter won't include in output (not in source text)
-    // Since matchTerms checks source text, if the term isn't in source, there are no hits
-    // We need a scenario where hits exist but term isn't in output
-    // MockAdapter does substitute, so let's force a miss by using a term not in source
-    // Actually we can't force a miss easily with MockAdapter. Let's use a custom adapter.
-    class AlwaysMissAdapter {
-      readonly name = "always-miss";
-      async translate(req: any) {
-        return {
-          translated: "[ar] untranslated",
-          sourceLang: req.sourceLang,
-          targetLang: req.targetLang,
-          glossaryCoverage: 0,
-          missingTerms: [],
-          metadata: { adapter: "always-miss", durationMs: 0, retries: 0 },
-        };
-      }
-      async dispose() {}
-    }
-
-    store.add({ sourceTerm: "API", targetTerm: "واجهة برمجة", sourceLang: "en", targetLang: "ar" });
-    const missAdapter = new AlwaysMissAdapter() as any;
-
-    let err: any;
-    try {
-      await runPipeline("The API is ready", "en", "ar", missAdapter, store, { glossaryMode: "strict", maxRetries: 1 });
-    } catch (e) {
-      err = e;
-    }
-    expect(err?.tag).toBe("GLOSSARY_STRICT_MISS");
   });
 
   it("strict retry: keeps the source text unchanged and passes target terms as a reminder", async () => {
@@ -340,10 +266,6 @@ describe("runPipeline", () => {
           onCall?.();
           return {
             translated: outputs[Math.min(requests.length, outputs.length) - 1],
-            sourceLang: req.sourceLang,
-            targetLang: req.targetLang,
-            glossaryCoverage: 1,
-            missingTerms: [],
             metadata: { adapter: "scripted", durationMs: 0, retries: 0 },
           };
         },

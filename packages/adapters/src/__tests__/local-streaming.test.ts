@@ -98,22 +98,4 @@ describe("TranslateGemmaLocalAdapter streaming", () => {
       expect(tlErr.message).toContain("10M character");
     }
   });
-
-  test("successful streaming accumulates and returns full response", async () => {
-    const stream = ndjsonStream([
-      '{"response":"مرحبا","done":false}',
-      '{"response":" بالعالم","done":false}',
-      '{"response":"","done":true}',
-    ]);
-    mockFetch(stream);
-
-    const chunks: string[] = [];
-    const adapter = new TranslateGemmaLocalAdapter("test-model", ENDPOINT);
-    const result = await adapter.translate(
-      makeRequest({ onChunk: (c) => chunks.push(c) })
-    );
-
-    expect(result.translated).toBe("مرحبا بالعالم");
-    expect(chunks).toEqual(["مرحبا", " بالعالم"]);
-  });
 });

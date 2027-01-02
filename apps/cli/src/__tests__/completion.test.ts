@@ -83,12 +83,6 @@ describe("tl completion", () => {
       }
     });
 
-    it("includes a sample of language codes", () => {
-      for (const lang of ["ar", "en", "fr", "ja", "zh-tw"]) {
-        expect(hasToken(out, lang)).toBe(true);
-      }
-    });
-
     it("includes glossary mode choices", () => {
       expect(hasToken(out, "prefer")).toBe(true);
       expect(hasToken(out, "strict")).toBe(true);

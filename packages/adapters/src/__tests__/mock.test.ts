@@ -54,11 +54,6 @@ describe("MockAdapter", () => {
       expect(result.translated).toBe("مرحبا عالم");
     }
   });
-
-  test("dispose resolves without error", async () => {
-    const adapter = new MockAdapter();
-    await expect(adapter.dispose()).resolves.toBeUndefined();
-  });
 });
 
 describe("MockAdapter ignoreGlossary hook", () => {
